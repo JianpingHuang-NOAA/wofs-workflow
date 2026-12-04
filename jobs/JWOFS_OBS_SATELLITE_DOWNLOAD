@@ -40,6 +40,10 @@ fi
 
 export OBS_SATELLITE_CONFIG_PYTHON="${OBS_SATELLITE_CONFIG_PYTHON:-$HOMEwofs/python_env/bin/python3}"
 
+# The GOES download scripts need s3fs, which the shared venv does not provide.
+# Run them from the satellite environment, as JWOFS_OBS_SATELLITE does.
+export OBS_SATELLITE_ENV_PREFIX="${OBS_SATELLITE_ENV_PREFIX:-$HOMEwofs/python_env_satellite}"
+
 unset PYTHONPATH PYTHONHOME
 export PYTHONNOUSERSITE=1
 
@@ -67,10 +71,17 @@ if [[ ! -x "$OBS_SATELLITE_CONFIG_PYTHON" ]]; then
     exit 1
 fi
 
+if [[ ! -x "$OBS_SATELLITE_ENV_PREFIX/bin/python3" ]]; then
+    printf 'ERROR: Satellite Python is not executable: %s/bin/python3\n' \
+        "$OBS_SATELLITE_ENV_PREFIX" >&2
+    exit 1
+fi
+
 printf '\n%-16s %s\n' \
     CASE "$case_yaml" \
     DCOM "$OBS_SATELLITE_STAGE_ROOT" \
     CONFIG_PYTHON "$OBS_SATELLITE_CONFIG_PYTHON" \
+    SATELLITE_ENV "$OBS_SATELLITE_ENV_PREFIX" \
     SLURM_JOB_ID "${SLURM_JOB_ID:-direct execution}"
 
 "$SCRIPTwofs/exwofs_obs_download.sh" "$case_yaml"
