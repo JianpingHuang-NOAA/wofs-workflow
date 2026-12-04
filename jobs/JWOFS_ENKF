@@ -1,0 +1,305 @@
+#!/bin/bash
+#=======================================================================
+# JWOFS_ENKF
+#
+# Purpose:
+#   Initialize the WoFS ensemble Kalman filter task.
+#
+# Usage:
+#   JWOFS_ENKF RUNTIME_CONFIG ANALYSIS_TIME BACKGROUND_DIR
+#
+# Platform:
+#   NOAA Ursa
+#=======================================================================
+
+set -euo pipefail
+
+die() {
+    echo "[ERROR] $*" >&2
+    exit 1
+}
+
+[[ $# -eq 3 ]] || die \
+    "Usage: $0 RUNTIME_CONFIG ANALYSIS_TIME BACKGROUND_DIR"
+
+export HOMEwofs="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+export WOFS_PYTHON="${WOFS_PYTHON:-$HOMEwofs/python_env/bin/python3}"
+
+[[ -x "$WOFS_PYTHON" ]] || die \
+    "Missing Python interpreter: $WOFS_PYTHON"
+
+RUNTIME_CONFIG_FILE="$(realpath -e -- "$1")" || die \
+    "Cannot resolve runtime configuration: $1"
+
+BACKGROUND_DIR="$(realpath -e -- "$3")" || die \
+    "Cannot resolve background directory: $3"
+
+export RUNTIME_CONFIG_FILE BACKGROUND_DIR
+
+export ANALYSIS_TIME="$2"
+
+[[ -f "$RUNTIME_CONFIG_FILE" ]] || die \
+    "Invalid runtime configuration"
+
+[[ -d "$BACKGROUND_DIR" ]] || die \
+    "Invalid background directory"
+
+[[ "$ANALYSIS_TIME" =~ ^[0-9]{12}$ ]] || die \
+    "Invalid analysis time: $ANALYSIS_TIME"
+
+#-----------------------------------------------------------------------
+# Read centralized runtime configuration.
+#-----------------------------------------------------------------------
+
+RUNTIME_EXPORTS="$(
+    "$WOFS_PYTHON" - \
+        "$HOMEwofs" \
+        "$RUNTIME_CONFIG_FILE" \
+        "$ANALYSIS_TIME" <<'PY'
+import sys
+import shlex
+from pathlib import Path
+from datetime import datetime
+
+home = Path(sys.argv[1]).resolve()
+config = Path(sys.argv[2])
+analysis = datetime.strptime(sys.argv[3], "%Y%m%d%H%M")
+
+sys.path.insert(0, str(home / "ush"))
+
+from read_domain_runtime_config import read_domain_config
+
+values = read_domain_config(config)
+
+required = (
+    "HOMEwofs",
+    "DATAROOT",
+    "region",
+    "CDATE",
+    "DA_START_CDATE",
+    "DA_END_CDATE",
+    "cycleinterval",
+    "DA_COM_DIR",
+    "FIXgsi",
+    "ENKF_EXE",
+    "INNOV_MEAN_CONV_EXE",
+    "INNOV_MEAN_RADIANCE_EXE",
+    "INIT_INF_EXE",
+    "PRIOR_INF_EXE",
+    "ANAVINFO",
+    "SATINFO",
+    "CONVINFO",
+    "OBSLOCINFO",
+    "SATBIASINE",
+    "SATBIASPC",
+    "NLONS",
+    "NLATS",
+    "NLEVS",
+    "ENS_SIZE",
+    "NVARS",
+    "PRIOR_INF",
+    "BYTE_ORDER",
+)
+
+for name in required:
+    if not values.get(name):
+        raise SystemExit(
+            f"ERROR: Missing runtime variable: {name}"
+        )
+
+if Path(values["HOMEwofs"]).resolve() != home:
+    raise SystemExit(
+        "ERROR: Runtime configuration belongs to another worktree"
+    )
+
+start = datetime.strptime(
+    values["DA_START_CDATE"], "%Y%m%d%H%M"
+)
+
+end = datetime.strptime(
+    values["DA_END_CDATE"], "%Y%m%d%H%M"
+)
+
+interval = int(values["cycleinterval"])
+
+if interval <= 0:
+    raise SystemExit("ERROR: Invalid cycle interval")
+
+if not start <= analysis <= end:
+    raise SystemExit(
+        "ERROR: Analysis time outside DA schedule"
+    )
+
+elapsed = int((analysis - start).total_seconds())
+
+if elapsed % (interval * 60):
+    raise SystemExit(
+        "ERROR: Analysis time not aligned with DA schedule"
+    )
+
+# Ensemble size from centralized runtime configuration.
+nmem = int(values["ENS_SIZE"])
+
+if nmem <= 0:
+    raise SystemExit("ERROR: Invalid ENS_SIZE")
+
+for name in required:
+    if name == "HOMEwofs":
+        continue
+
+    print(f"export {name}={shlex.quote(values[name])}")
+
+print(f"export NMEM_ENKF={nmem}")
+PY
+)" || die "Runtime configuration loading failed"
+
+eval "$RUNTIME_EXPORTS"
+
+#-----------------------------------------------------------------------
+# Analysis time and persistent COM paths.
+#-----------------------------------------------------------------------
+
+export DOMAIN_START_CDATE="$CDATE"
+
+export PDY="${ANALYSIS_TIME:0:8}"
+export cyc="${ANALYSIS_TIME:8:2}"
+export subcyc="${ANALYSIS_TIME:10:2}"
+export HHMM="${ANALYSIS_TIME:8:4}"
+
+export DA_CYCLE_DIR="$DA_COM_DIR/$ANALYSIS_TIME"
+
+export GSI_COMOUT="$DA_CYCLE_DIR/GSI_OBSERVER"
+
+export ENKF_COMOUT="$DA_CYCLE_DIR/ENKF"
+
+export DA_STATE_DIR="$DA_CYCLE_DIR/STATE"
+
+#-----------------------------------------------------------------------
+# Resolve namelist templates.
+#-----------------------------------------------------------------------
+
+export ENKF_NAMELIST="$HOMEwofs/ush/wofs_enkf_wrf_namelist.sh"
+
+export INNOV_NAMELIST="$HOMEwofs/ush/wofs_innov_mean_namelist.sh"
+
+#-----------------------------------------------------------------------
+# Check executables.
+#-----------------------------------------------------------------------
+
+for exe in \
+    "$ENKF_EXE" \
+    "$INNOV_MEAN_CONV_EXE"
+do
+    [[ -x "$exe" ]] || die \
+        "Missing executable: $exe"
+done
+
+#-----------------------------------------------------------------------
+# Check required fixed files and templates.
+#-----------------------------------------------------------------------
+
+for file in \
+    "$ANAVINFO" \
+    "$SATINFO" \
+    "$CONVINFO" \
+    "$OBSLOCINFO" \
+    "$SATBIASINE" \
+    "$SATBIASPC" \
+    "$ENKF_NAMELIST" \
+    "$INNOV_NAMELIST"
+do
+    [[ -f "$file" && -r "$file" && -s "$file" ]] || \
+        die "Missing or empty input: $file"
+done
+
+#-----------------------------------------------------------------------
+# Require all ensemble backgrounds and GSI diagnostics.
+#-----------------------------------------------------------------------
+
+echo "===== Check EnKF ensemble inputs ====="
+
+for ((mem=1; mem<=NMEM_ENKF; mem++)); do
+
+    background="$BACKGROUND_DIR/wrfinput_d01.$mem"
+
+    diagnostic="$GSI_COMOUT/diag_conv_ges.${ANALYSIS_TIME}.mem${mem}"
+
+    receipt="$GSI_COMOUT/mem${mem}.complete"
+
+    for file in "$background" "$diagnostic" "$receipt"; do
+
+        [[ -f "$file" && -r "$file" && -s "$file" ]] || \
+            die "Missing or empty member input: $file"
+
+    done
+
+    grep -Fxq "analysis_time=$ANALYSIS_TIME" "$receipt" || \
+        die "Incorrect analysis time in $receipt"
+
+    grep -Fxq "member=$mem" "$receipt" || \
+        die "Incorrect member in $receipt"
+
+    grep -Fxq "background=$background" "$receipt" || \
+        die "Background mismatch in $receipt"
+
+    grep -Fxq "status=COMPLETE" "$receipt" || \
+        die "Incomplete GSI member: $mem"
+
+done
+
+echo "[PASS] All $NMEM_ENKF member inputs available"
+
+#-----------------------------------------------------------------------
+# Create private EnKF working directory.
+#-----------------------------------------------------------------------
+
+EX_SCRIPT="$HOMEwofs/scripts/exwofs_enkf.sh"
+
+[[ -x "$EX_SCRIPT" ]] || die \
+    "Missing execution script: $EX_SCRIPT"
+
+export ENKF_WORK_ROOT="$DATAROOT/enkf/$DOMAIN_START_CDATE/$region/$ANALYSIS_TIME"
+
+mkdir -p "$ENKF_WORK_ROOT"
+
+DATA="$(mktemp -d "$ENKF_WORK_ROOT/job.XXXXXXXX")"
+
+export DATA
+
+export pgmout="$DATA/OUTPUT.enkf"
+
+export KEEPDATA=YES
+
+echo "=================================================="
+echo " WoFS ENKF"
+echo "=================================================="
+echo "HOMEwofs       = $HOMEwofs"
+echo "DOMAIN         = $region"
+echo "DOMAIN_START   = $DOMAIN_START_CDATE"
+echo "ANALYSIS_TIME  = $ANALYSIS_TIME"
+echo "NMEM_ENKF      = $NMEM_ENKF"
+echo "BACKGROUND_DIR = $BACKGROUND_DIR"
+echo "GSI_COMOUT     = $GSI_COMOUT"
+echo "ENKF_COMOUT    = $ENKF_COMOUT"
+echo "DA_STATE_DIR   = $DA_STATE_DIR"
+echo "DATA           = $DATA"
+echo "=================================================="
+
+if "$EX_SCRIPT"; then
+
+    echo "[PASS] ENKF completed"
+
+else
+
+    rc=$?
+
+    echo "[ERROR] ENKF failed: rc=$rc" >&2
+
+    echo "[INFO] DATA retained: $DATA"
+
+    exit "$rc"
+
+fi
+
+echo "[INFO] DATA retained: $DATA"

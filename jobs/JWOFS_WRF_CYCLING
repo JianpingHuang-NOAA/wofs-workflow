@@ -1,0 +1,423 @@
+#!/usr/bin/env bash
+#=======================================================================
+# Job: JWOFS_WRF_CYCLING
+#
+# Purpose:
+#   Prepare and execute one WRF ensemble member for DA cycling.
+#
+# Usage:
+#   JWOFS_WRF_CYCLING DA_RUNTIME_CONFIG ANALYSIS_TIME MEMBER
+#
+# Platform: NOAA Ursa
+#=======================================================================
+
+set -euo pipefail
+
+die() {
+    echo "[ERROR] $*" >&2
+    exit 1
+}
+
+[[ $# -eq 3 ]] || die \
+    "Usage: $0 DA_RUNTIME_CONFIG ANALYSIS_TIME MEMBER"
+
+export DA_RUNTIME_CONFIG="$(realpath "$1")"
+export ANALYSIS_TIME="$2"
+export MEMBER="$3"
+
+JOB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
+export HOMEwofs="${HOMEwofs:-$(dirname "$JOB_DIR")}"
+
+HOMEwofs="$(realpath "$HOMEwofs")"
+
+EXPECTED_HOMEwofs="$HOMEwofs"
+
+[[ -s "$DA_RUNTIME_CONFIG" ]] ||
+    die "Missing runtime configuration"
+
+[[ "$ANALYSIS_TIME" =~ ^[0-9]{12}$ ]] ||
+    die "Invalid ANALYSIS_TIME"
+
+[[ "$MEMBER" =~ ^[0-9]{1,3}$ ]] ||
+    die "Invalid MEMBER"
+
+MEMBER=$((10#$MEMBER))
+
+: "${WOFS_PYTHON:?WOFS_PYTHON is required}"
+
+#-----------------------------------------------------------------------
+# 1. Read generated runtime configuration safely.
+#-----------------------------------------------------------------------
+
+CONFIG_EXPORTS="$(
+    "$WOFS_PYTHON" - "$DA_RUNTIME_CONFIG" <<'PY'
+import re
+import shlex
+import sys
+
+seen = set()
+entries = []
+
+with open(sys.argv[1]) as f:
+    for number, line in enumerate(f, 1):
+        line = line.strip()
+
+        if not line or line.startswith("#"):
+            continue
+
+        match = re.fullmatch(
+            r"export\s+([A-Za-z_][A-Za-z0-9_]*)="
+            r"'([A-Za-z0-9_./:+-]+)'",
+            line
+        )
+
+        if not match:
+            match = re.fullmatch(
+                r"setenv\s+([A-Za-z_][A-Za-z0-9_]*)"
+                r"\s+([A-Za-z0-9_./:+-]+)",
+                line
+            )
+
+        if not match:
+            raise SystemExit(
+                f"Invalid configuration line {number}: {line}"
+            )
+
+        key, value = match.groups()
+
+        if key in seen:
+            raise SystemExit(
+                f"Duplicate configuration variable: {key}"
+            )
+
+        seen.add(key)
+        entries.append(
+            f"export {key}={shlex.quote(value)}"
+        )
+
+print("\n".join(entries))
+PY
+)" || die "Runtime configuration parsing failed"
+
+# The parser permits only validated variable names and values.
+
+eval "$CONFIG_EXPORTS"
+
+[[ "$(realpath "$HOMEwofs")" == "$EXPECTED_HOMEwofs" ]] ||
+    die "HOMEwofs mismatch in runtime configuration"
+
+#-----------------------------------------------------------------------
+# 2. Required configuration.
+#-----------------------------------------------------------------------
+
+for name in \
+    HOMEwofs \
+    DATAROOT \
+    CDATE \
+    region \
+    DA_START_CDATE \
+    DA_END_CDATE \
+    DA_COM_DIR \
+    REAL_BC_COM_DIR \
+    ENS_SIZE \
+    HRRRE_BCS \
+    cycleinterval \
+    NLONS \
+    NLATS \
+    NLEVS \
+    radt1
+do
+    [[ -n "${!name:-}" ]] ||
+        die "Missing runtime variable: $name"
+done
+
+[[ "$ENS_SIZE" =~ ^[1-9][0-9]*$ ]] ||
+    die "Invalid ENS_SIZE"
+
+[[ "$HRRRE_BCS" =~ ^[1-9][0-9]*$ ]] ||
+    die "Invalid HRRRE_BCS"
+
+(( MEMBER >= 1 && MEMBER <= ENS_SIZE )) ||
+    die "Member outside ensemble range"
+
+#-----------------------------------------------------------------------
+# 3. Calculate next cycling time.
+#-----------------------------------------------------------------------
+
+NEXT_ANALYSIS_TIME="$(
+    "$WOFS_PYTHON" - \
+        "$ANALYSIS_TIME" \
+        "$cycleinterval" \
+        "$DA_START_CDATE" \
+        "$DA_END_CDATE" <<'PY'
+import sys
+from datetime import datetime, timedelta
+
+def parse_time(value):
+    if len(value) == 10:
+        value += "00"
+    return datetime.strptime(value, "%Y%m%d%H%M")
+
+current = parse_time(sys.argv[1])
+interval = int(sys.argv[2])
+start = parse_time(sys.argv[3])
+end = parse_time(sys.argv[4])
+
+if interval <= 0:
+    raise SystemExit("Invalid cycling interval")
+
+if not start <= current < end:
+    raise SystemExit("Analysis time outside cycling period")
+
+elapsed = (current - start).total_seconds()
+
+if elapsed % (interval * 60):
+    raise SystemExit("Analysis time not aligned with schedule")
+
+next_time = current + timedelta(minutes=interval)
+
+if next_time > end:
+    raise SystemExit("Next cycle exceeds cycling period")
+
+print(next_time.strftime("%Y%m%d%H%M"))
+PY
+)" || die "Next cycling time calculation failed"
+
+export NEXT_ANALYSIS_TIME
+
+# Shared WRF runtime configuration.
+# WRF integration time step is independent of DTinner.
+
+export WRF_MODE=cycling
+
+export WRF_START_TIME="$ANALYSIS_TIME"
+
+export WRF_END_TIME="$NEXT_ANALYSIS_TIME"
+
+export WRF_TIME_STEP="${WRF_CYCLING_TIME_STEP:-${ts:-15}}"
+
+export WRF_RADT="$radt1"
+
+export WRF_HISTORY_INTERVAL="$cycleinterval"
+
+export WRF_FRAMES_PER_OUTFILE=1
+
+export WRF_E_WE="$((NLONS + 1))"
+
+export WRF_E_SN="$((NLATS + 1))"
+
+# Explicit safeguard for development-only EnKF analyses.
+
+export WRF_ALLOW_ANALYSIS_CANDIDATE="${WRF_ALLOW_ANALYSIS_CANDIDATE:-NO}"
+
+#-----------------------------------------------------------------------
+# 4. Define workflow input and output locations.
+#-----------------------------------------------------------------------
+
+export COM_CASE="$(dirname "$DA_COM_DIR")"
+
+export DA_CYCLE_DIR="$DA_COM_DIR/$ANALYSIS_TIME"
+
+export ANALYSIS_DIR="$DA_CYCLE_DIR/ENKF"
+
+export DA_STATE_DIR="$DA_CYCLE_DIR/STATE"
+
+# CENTRAL_DA_RUNTIME_CONSUMERS_V1
+
+export BC_ROOT="$REAL_BC_COM_DIR"
+
+[[ "$BC_ROOT" == /* ]] ||
+    die "REAL_BC_COM_DIR must be absolute"
+
+[[ -d "$BC_ROOT" ]] ||
+    die "Missing REAL BC directory: $BC_ROOT"
+
+
+export NEXT_DA_CYCLE_DIR="$DA_COM_DIR/$NEXT_ANALYSIS_TIME"
+
+export BACKGROUND_COMOUT="$NEXT_DA_CYCLE_DIR/BACKGROUND"
+
+export FIXwofs="${FIXwofs:-$HOMEwofs/fix}"
+
+export EXECwofs="${EXECwofs:-$HOMEwofs/exec}"
+
+export WRF_EXE="$EXECwofs/wrf.exe"
+
+export UPDATE_WRF_BC_EXE="$EXECwofs/update_wrf_bc.exe"
+
+#-----------------------------------------------------------------------
+# 5. Validate required upstream products.
+#-----------------------------------------------------------------------
+
+for file in \
+    "$ANALYSIS_DIR/analysis_candidate.json" \
+    "$DA_STATE_DIR/state_complete.json" \
+    "$ANALYSIS_DIR/wrfinput_d01.$MEMBER" \
+    "$DA_STATE_DIR/prior_inf_d01.1" \
+    "$DA_STATE_DIR/prior_inf_sd_d01.1" \
+    "$FIXwofs/WRF/namelist.input.member$MEMBER" \
+    "$FIXwofs/WRF/run/LANDUSE.TBL"
+do
+    [[ -s "$file" ]] ||
+        die "Missing required input: $file"
+done
+
+for executable in \
+    "$WRF_EXE" \
+    "$UPDATE_WRF_BC_EXE"
+do
+    [[ -x "$executable" ]] ||
+        die "Missing executable: $executable"
+done
+
+# Require explicit authorization for development cycling.
+
+[[ "$WRF_ALLOW_ANALYSIS_CANDIDATE" == "YES" ]] ||
+    die "Set WRF_ALLOW_ANALYSIS_CANDIDATE=YES for development cycling"
+
+# Validate the EnKF publication receipts.
+
+"$WOFS_PYTHON" - \
+    "$ANALYSIS_DIR/analysis_candidate.json" \
+    "$DA_STATE_DIR/state_complete.json" \
+    "$ANALYSIS_TIME" \
+    "$region" \
+    "$ENS_SIZE" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1]) as f:
+    analysis = json.load(f)
+
+with open(sys.argv[2]) as f:
+    state = json.load(f)
+
+cycle = sys.argv[3]
+region = sys.argv[4]
+ens_size = int(sys.argv[5])
+
+if analysis.get("analysis_time") != cycle:
+    raise SystemExit("Analysis receipt time mismatch")
+
+if analysis.get("region") != region:
+    raise SystemExit("Analysis receipt region mismatch")
+
+if int(analysis.get("ensemble_size", -1)) != ens_size:
+    raise SystemExit("Analysis ensemble size mismatch")
+
+if analysis.get("status") != "ANALYSIS_CANDIDATE":
+    raise SystemExit("Unexpected analysis receipt status")
+
+if state.get("analysis_time") != cycle:
+    raise SystemExit("State receipt time mismatch")
+
+if state.get("status") != "STATE_COMPLETE":
+    raise SystemExit("Inflation state is incomplete")
+
+if state.get("inflation_validated") is not True:
+    raise SystemExit("Inflation state not validated")
+
+print("EnKF analysis and state receipts: PASS")
+PY
+
+#-----------------------------------------------------------------------
+# 6. Boundary member mapping.
+#-----------------------------------------------------------------------
+
+export BC_MEMBER=$(( (MEMBER - 1) % HRRRE_BCS + 1 ))
+
+printf -v MEM2 '%02d' "$MEMBER"
+printf -v BC_MEM2 '%02d' "$BC_MEMBER"
+
+[[ -s "$BC_ROOT/mem${BC_MEM2}/wrfbdy_d01" ]] ||
+    die "Missing BC member $BC_MEM2"
+
+#-----------------------------------------------------------------------
+# 7. Determine additive noise requirement.
+#-----------------------------------------------------------------------
+
+FIRST_ANALYSIS_TIME="$DA_START_CDATE"
+
+if [[ ${#FIRST_ANALYSIS_TIME} -eq 10 ]]; then
+    FIRST_ANALYSIS_TIME="${FIRST_ANALYSIS_TIME}00"
+fi
+
+if [[ "$ANALYSIS_TIME" == "$FIRST_ANALYSIS_TIME" ]]; then
+    export NOISE_FLAG=0
+else
+    export NOISE_FLAG=1
+fi
+
+# Require published GRID_REFL products for subsequent cycles.
+
+export GRID_REFL_DIR="$DA_CYCLE_DIR/GRID_REFL"
+
+if (( NOISE_FLAG == 1 )); then
+
+    [[ -f "$GRID_REFL_DIR/refl_obs.txt" ]] ||
+        die "Missing GRID_REFL reflectivity locations"
+
+    [[ -s "$GRID_REFL_DIR/grid_refl_complete.json" ]] ||
+        die "Missing GRID_REFL completion receipt"
+
+    [[ -x "$HOMEwofs/ush/apply_additive_noise.sh" ]] ||
+        die "Missing additive noise utility"
+
+    [[ -x "$EXECwofs/add_pert_where_high_refl.exe" ]] ||
+        die "Missing additive noise executable"
+
+fi
+
+#-----------------------------------------------------------------------
+# 8. Create private working directory.
+#-----------------------------------------------------------------------
+
+WORK_ROOT="$DATAROOT/wrf_cycling/$CDATE/$region"
+
+WORK_ROOT="$WORK_ROOT/$ANALYSIS_TIME/mem${MEM2}"
+
+mkdir -p "$WORK_ROOT"
+
+export DATA="$(mktemp -d "$WORK_ROOT/job.XXXXXXXX")"
+
+export pgmout="$DATA/OUTPUT.wrf_cycling"
+
+export KEEPDATA=YES
+
+export WRF_NTASKS="${WRF_NTASKS:-128}"
+
+#-----------------------------------------------------------------------
+# 9. Print runtime summary.
+#-----------------------------------------------------------------------
+
+echo "=================================================="
+echo "JWOFS_WRF_CYCLING"
+echo "=================================================="
+echo "CDATE:              $CDATE"
+echo "Region:             $region"
+echo "Member:             $MEM2"
+echo "BC member:          $BC_MEM2"
+echo "Analysis time:      $ANALYSIS_TIME"
+echo "Next analysis time: $NEXT_ANALYSIS_TIME"
+echo "Ensemble size:      $ENS_SIZE"
+echo "WRF MPI tasks:      $WRF_NTASKS"
+echo "WRF mode:           $WRF_MODE"
+echo "Time step:          $WRF_TIME_STEP"
+echo "History interval:   $WRF_HISTORY_INTERVAL"
+echo "WRF grid:           $WRF_E_WE x $WRF_E_SN"
+echo "Radiation interval: $radt1"
+echo "Additive noise:     $NOISE_FLAG"
+echo "Analysis directory: $ANALYSIS_DIR"
+echo "BC directory:       $BC_ROOT"
+echo "Background output:  $BACKGROUND_COMOUT"
+echo "DATA:               $DATA"
+echo "=================================================="
+
+#-----------------------------------------------------------------------
+# 10. Execute WRF cycling.
+#-----------------------------------------------------------------------
+
+"$HOMEwofs/scripts/exwofs_wrf_cycling.sh"
+
+echo "JWOFS_WRF_CYCLING_SUCCESS"

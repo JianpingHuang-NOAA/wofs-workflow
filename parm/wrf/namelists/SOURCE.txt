@@ -1,0 +1,4 @@
+Original WoFS member-specific namelists
+Source: /scratch4/NCEPDEV/fv3-cam/Jianping.Huang/WoFS/Templates/namelists.WOFS
+Ensemble size: 36
+Imported: 2026-12-02T20:32:04Z
