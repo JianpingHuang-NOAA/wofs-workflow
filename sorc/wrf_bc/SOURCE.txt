@@ -1,0 +1,3 @@
+Boundary source: /scratch4/NCEPDEV/fv3-cam/Jianping.Huang/WoFS/dart-utils/WRF_BC
+DART modules: /scratch4/NCEPDEV/fv3-cam/Jianping.Huang/WoFS/dart-utils/modules
+Imported: 2026-12-02T20:32:04Z

@@ -1,0 +1,3 @@
+Repository: https://github.com/HongliWang-NOAA/wofsv1-workflow.git
+Commit: 878c0e195f2f4541e8a8fa27ee81003fd3b10776
+Source directory: parm

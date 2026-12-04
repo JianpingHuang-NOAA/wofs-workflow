@@ -1,0 +1,5 @@
+Source: /scratch4/NCEPDEV/fv3-cam/Jianping.Huang/WoFS/dart-utils
+Imported: 2026-12-03T02:44:10Z
+Purpose: WoFS radar reflectivity gridding and additive noise.
+Scientific source modifications: none.
+Original copyright notices retained.

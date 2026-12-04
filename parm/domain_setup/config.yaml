@@ -112,7 +112,7 @@ ensemble:
   ENS_SIZE: 36
   NANALS: 36
   HRRRE_BCS: 18
-  FCST_SIZE: 18
+  FCST_SIZE: 36
 
 wrf:
   domains: 1
@@ -142,7 +142,7 @@ resources:
 
 observations:
   waitinterval: 8
-  GOESV: 16
+  # GOESV is derived from obs_satellite.goes_id.
 
 # Radar observation processing.
 # Analysis times are derived from the common DA cycling schedule.
@@ -239,17 +239,18 @@ gsi_enkf:
   BYTE_ORDER: "Big_Endian"
 
 gsi_fix_files:
-  SATANGL: global_satangbias.txt
-  SATINFO: satinfo.txt
-  CONVINFO: doubled_error_tolerance.txt
-  OZINFO: global_ozinfo.txt
-  BERROR: berror_stats
-  OBERROR: nam_errtable.r3dv
-  ANAVINFO: anavinfo
-  PCPINFO: global_pcpinfo.txt
-  SATBIASING: satbias_in.gsi.start.ABI
-  SATBIASINE: satbias_in.enkf.start.ABI
-  SATBIASPC: satbias_pc.enkf.start.ABI
+  SATANGL: wofs_satbias_angle
+  SATINFO: wofs_satinfo
+  CONVINFO: wofs_convinfo.txt
+  OZINFO: wofs_global_ozinfo.txt
+  BERROR: wofs_berror_stats
+  OBERROR: wofs_errtable
+  ANAVINFO: wofs_anavinfo.txt
+  PCPINFO: wofs_global_pcpinfo.txt
+  SATBIASING: wofs_satbias_in
+  SATBIASINE: wofs_satbias_in
+  SATBIASPC: wofs_satbias_pc
+  OBSLOCINFO: wofs_obs_locinfo
 
 # Persistent domain products and downstream COM paths.
 # Individual tasks create and manage their own temporary DATA.
@@ -268,8 +269,92 @@ domain_directories:
 
   DA_COM_DIR: ${COMOUT_DOMAIN}/DA
 
+  REAL_IC_COM_DIR: ${COMOUT_DOMAIN}/REAL/IC
+  REAL_BC_COM_DIR: ${COMOUT_DOMAIN}/REAL/BC
+
+  # Default: observations and DA use the same COM root.
+  # Retrospective experiments may override DA_OBS_COMROOT.
+  DA_OBS_COMROOT: ${COMROOT}
+  DA_OBS_COM_DIR: ${DA_OBS_COMROOT}/wofs.${PDY}/${cyc}/${region}
+
+  # Observation inputs consumed by GSI_OBSERVER.
+  DA_RADAR_INPUT_DIR: ${DA_OBS_COM_DIR}/OBS_RADAR
+  DA_SAT_INPUT_DIR: ${DA_OBS_COM_DIR}/obs
+
   FCST_COM_DIR: ${COMOUT_DOMAIN}/FCST
   POST_COM_DIR: ${COMOUT_DOMAIN}/POST
   PLOT_COM_DIR: ${COMOUT_DOMAIN}/PLOT
 
   DOMAIN_RUN_LOG_DIR: ${DOMAIN_LOG_DIR}/${PDY}/${cyc}/${region}
+
+
+# CENTRAL_DA_RESOURCES_V1
+#
+# Computational resources for DA and forecast.
+# MPI task counts may depend on ensemble size.
+
+da_resources:
+
+  controller:
+    nodes: 1
+    ntasks: 1
+    cpus_per_task: 1
+    memory: 2G
+    walltime: "02:00:00"
+
+  background_mean:
+    nodes: 1
+    ntasks: ensemble_plus_one
+    cpus_per_task: 1
+    memory: 64G
+    walltime: "00:10:00"
+
+  init_inf:
+    nodes: 1
+    ntasks: ensemble_size
+    cpus_per_task: 1
+    memory: 64G
+    walltime: "00:05:00"
+
+  prior_inf:
+    nodes: 1
+    ntasks: ensemble_size
+    cpus_per_task: 1
+    memory: 300G
+    walltime: "00:10:00"
+
+  gsi_observer:
+    nodes: 1
+    ntasks: 2
+    cpus_per_task: 2
+    memory: 16G
+    walltime: "00:15:00"
+
+  enkf:
+    nodes: 1
+    ntasks: 36
+    cpus_per_task: 1
+    memory: 300G
+    walltime: "00:30:00"
+
+  grid_refl:
+    nodes: 1
+    ntasks: 1
+    cpus_per_task: 1
+    memory: 4G
+    walltime: "00:05:00"
+
+  wrf_cycling:
+    nodes: 1
+    ntasks: 128
+    cpus_per_task: 1
+    memory_per_cpu: 2G
+    walltime: "00:10:00"
+
+  # Provisional resources for Phase 17.
+  wrf_forecast:
+    nodes: 1
+    ntasks: 128
+    cpus_per_task: 1
+    memory_per_cpu: 2G
+    walltime: "01:00:00"
