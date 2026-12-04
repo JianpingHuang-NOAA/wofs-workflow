@@ -24,12 +24,25 @@ case "$keep_data" in
 esac
 
 python="$HOMEwofs/python_env/bin/python3"
+# download_level2.py and download_radiance.py need s3fs, which the shared
+# venv lacks; run them with the satellite environment's interpreter.
+download_python="${OBS_SATELLITE_ENV_PREFIX:-$HOMEwofs/python_env_satellite}/bin/python3"
 package="$HOMEwofs/sorc/SATELLITE/wofs_satellite"
 channels=(02 {07..16})
 
 mkdir -p -- "$OBS_SATELLITE_STAGE_ROOT"
 stage_root="$(realpath -e -- "$OBS_SATELLITE_STAGE_ROOT")"
 "$python" -c 'import netCDF4'
+[[ -x "$download_python" ]] || {
+    printf 'ERROR: Satellite Python is not executable: %s\n' "$download_python" >&2
+    exit 1
+}
+
+# Clear LD_LIBRARY_PATH so the module stack's NetCDF/HDF5 libraries do not
+# override the conda environment's own copies.
+download_py() {
+    env -u LD_LIBRARY_PATH "$download_python" "$@"
+}
 
 check_inputs() {
     local directory="$1" channel
@@ -103,7 +116,7 @@ stage_cycle() (
         exit 1
     fi
 
-    "$python" -c 'import s3fs'
+    download_py -c 'import s3fs, netCDF4, numpy'
     scratch="$(mktemp -d "$cycle_dir/.stage-goes${goes_id}.XXXXXXXX")"
     trap '
         if [[ "$keep_data" == YES ]]; then
@@ -118,9 +131,9 @@ stage_cycle() (
     cd "$work"
 
     download_cwp "$cycle" "$work/cwp_larc.nc"
-    "$python" "$package/download_level2.py" \
+    download_py "$package/download_level2.py" \
         -o "$work/TB/" -p ACHAC -t "$cycle" -s "$goes_id"
-    "$python" "$package/download_radiance.py" \
+    download_py "$package/download_radiance.py" \
         -o "$work/TB/" -p RadC -t "$cycle" -s "$goes_id"
     check_inputs "$work"
 
