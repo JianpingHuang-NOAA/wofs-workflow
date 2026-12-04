@@ -46,6 +46,7 @@ logs/
 # Externally staged static data
 /fix/*
 !/fix/.gitkeep
+!/fix/gsi_enkf/
 
 # Temporary backup files
 *.bak_*

@@ -126,7 +126,7 @@ export LC_ALL=C
 export TZ=UTC
 
 INIT_INF_EXE="$HOMEwofs/exec/init_inf"
-ENKF_NAMELIST="$HOMEwofs/parm/gsi_enkf/wofs_enkf_wrf_namelist.sh"
+ENKF_NAMELIST="$HOMEwofs/ush/wofs_enkf_wrf_namelist.sh"
 
 [[ "$ANALYSIS_TIME" =~ ^[0-9]{12}$ ]]
 [[ -x "$INIT_INF_EXE" ]]

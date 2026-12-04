@@ -37,7 +37,9 @@ The reference development case is:
 | Component | Repository location |
 |---|---|
 | Centralized configuration | parm/domain_setup/config.yaml |
-| GSI/EnKF namelists and FIX | parm/gsi_enkf/ |
+| GSI/EnKF namelist scripts | ush/ |
+| Tracked GSI/EnKF FIX inputs | fix/gsi_enkf/ |
+| Installed GSI/EnKF FIX | fix/GSI/ |
 | WRF namelists | parm/wrf/namelists/ |
 | WRF boundary configuration | parm/wrf_bc/ |
 | Slurm DA controller | workflow/shell/da/ |
@@ -201,7 +203,7 @@ scientific confirmation.
 Verify the imported scientific resources:
 
     for dir in \
-        parm/gsi_enkf/fix \
+        fix/gsi_enkf \
         parm/wrf/namelists \
         sorc/dart_utils \
         sorc/wrf_bc

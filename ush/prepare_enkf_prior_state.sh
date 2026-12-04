@@ -168,7 +168,7 @@ export INFLATED_DIR="$CYCLE_DIR/BACKGROUND_INFLATED"
 export STATE_INPUT_DIR="$CYCLE_DIR/STATE_INPUT"
 
 PRIOR_INF_EXE="$HOMEwofs/exec/prior_inf"
-ENKF_TEMPLATE="$HOMEwofs/parm/gsi_enkf/wofs_enkf_wrf_namelist.sh"
+ENKF_TEMPLATE="$HOMEwofs/ush/wofs_enkf_wrf_namelist.sh"
 
 [[ -x "$PRIOR_INF_EXE" ]] || die "Missing prior_inf executable"
 [[ -s "$ENKF_TEMPLATE" ]] || die "Missing EnKF namelist template"

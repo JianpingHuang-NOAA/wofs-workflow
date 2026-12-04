@@ -307,7 +307,7 @@ verify_fix "$CARTOPY_DEST" "$CARTOPY_MANIFEST"
 install_component \
     GSI \
     ush/setup_gsi_fix.sh \
-    "$HOMEwofs/parm/gsi_enkf/fix/SHA256SUMS"
+    "$HOMEwofs/fix/gsi_enkf/SHA256SUMS"
 
 
 # DA_FIX_INTEGRATION_V1

@@ -15,7 +15,7 @@ die() {
 
 HOMEwofs="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
-SRC="$HOMEwofs/parm/gsi_enkf/fix"
+SRC="$HOMEwofs/fix/gsi_enkf"
 
 [[ $# -eq 1 ]] || die "Usage: $0 DESTINATION"
 

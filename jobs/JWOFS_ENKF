@@ -82,7 +82,6 @@ required = (
     "cycleinterval",
     "DA_COM_DIR",
     "FIXgsi",
-    "PARMgsi",
     "ENKF_EXE",
     "INNOV_MEAN_CONV_EXE",
     "INNOV_MEAN_RADIANCE_EXE",
@@ -180,9 +179,9 @@ export DA_STATE_DIR="$DA_CYCLE_DIR/STATE"
 # Resolve namelist templates.
 #-----------------------------------------------------------------------
 
-export ENKF_NAMELIST="$PARMgsi/wofs_enkf_wrf_namelist.sh"
+export ENKF_NAMELIST="$HOMEwofs/ush/wofs_enkf_wrf_namelist.sh"
 
-export INNOV_NAMELIST="$PARMgsi/wofs_innov_mean_namelist.sh"
+export INNOV_NAMELIST="$HOMEwofs/ush/wofs_innov_mean_namelist.sh"
 
 #-----------------------------------------------------------------------
 # Check executables.
