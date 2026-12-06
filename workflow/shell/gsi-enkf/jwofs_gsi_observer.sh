@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/bash --login
 #SBATCH --job-name=wofs_gsi_observer
 #SBATCH --partition=u1-compute
 #SBATCH --nodes=1

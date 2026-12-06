@@ -1,12 +1,4 @@
 #!/bin/bash
-#SBATCH --account=wofs
-#SBATCH --partition=u1-compute
-#SBATCH --qos=debug
-#SBATCH --nodes=1
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=4G
-#SBATCH --time=00:05:00
 
 #=======================================================================
 # Generate radar reflectivity locations for WoFS additive noise.
@@ -76,7 +68,7 @@ if [[ -e "$GRID_REFL_DIR" ]]; then
     exit 1
 fi
 
-WORK_DIR="$(mktemp -d "$DA_CYCLE_DIR/.grid_refl.XXXXXXXX")"
+WORK_DIR="$(mktemp -d "${DATA:?DATA is required}/grid_refl.XXXXXXXX")"
 
 echo "===== GRID_REFL configuration ====="
 echo "ANALYSIS_TIME  = $ANALYSIS_TIME"
@@ -214,13 +206,11 @@ PY
 unlink dbzobs.nc
 unlink wrfinput_d01.ensmean
 
-chmod 2755 "$WORK_DIR"
-
-cd "$DA_CYCLE_DIR"
-
-mv -nT "$WORK_DIR" "$GRID_REFL_DIR"
-
-test ! -e "$WORK_DIR"
+GRID_STAGE="$(mktemp -d "$DA_CYCLE_DIR/.grid_refl.XXXXXXXX")"
+cp -p -- refl_obs.txt grid_refl.log grid_refl.err grid_refl_complete.json "$GRID_STAGE/"
+chmod 2755 "$GRID_STAGE"
+mv -nT "$GRID_STAGE" "$GRID_REFL_DIR"
+test ! -e "$GRID_STAGE"
 test -f "$GRID_REFL_DIR/grid_refl_complete.json"
 
 echo "GRID_REFL_DIR=$GRID_REFL_DIR"

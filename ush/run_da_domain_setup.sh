@@ -35,9 +35,9 @@ DOMAINS=(CSP SE NGP)
 #-----------------------------------------------------------------------
 
 for file in \
-    scripts/exwofs_da_cycling.sh \
+    jobs/JWOFS_BACKGROUND_PREP \
     jobs/JWOFS_WRF_CYCLING \
-    workflow/shell/da/submit_da_cycling.sh
+    ush/run_da_cycling.sh
 do
     grep -qF '# CENTRAL_DA_RUNTIME_CONSUMERS_V1' "$file" || {
         echo "[ERROR] Step 16.12.5 incomplete: $file"

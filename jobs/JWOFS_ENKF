@@ -168,12 +168,20 @@ export subcyc="${ANALYSIS_TIME:10:2}"
 export HHMM="${ANALYSIS_TIME:8:4}"
 
 export DA_CYCLE_DIR="$DA_COM_DIR/$ANALYSIS_TIME"
+receipt="$DA_CYCLE_DIR/background_prep.complete"
+[[ -s "$receipt" ]] && grep -Fxq "analysis_time=$ANALYSIS_TIME" "$receipt" &&
+    grep -Fxq "background_dir=$BACKGROUND_DIR" "$receipt" &&
+    grep -Fxq 'status=COMPLETE' "$receipt" || die "BACKGROUND_PREP incomplete or background mismatch"
 
 export GSI_COMOUT="$DA_CYCLE_DIR/GSI_OBSERVER"
 
 export ENKF_COMOUT="$DA_CYCLE_DIR/ENKF"
 
 export DA_STATE_DIR="$DA_CYCLE_DIR/STATE"
+export ENKF_STATE_INPUT_DIR="$DA_CYCLE_DIR/STATE_INPUT"
+for ((m=1; m<=NMEM_ENKF; m++)); do
+    [[ -s "$GSI_COMOUT/mem${m}.complete" && -s "$GSI_COMOUT/diag_conv_ges.${ANALYSIS_TIME}.mem${m}" && -s "$GSI_COMOUT/diag_abi_g19_ges.${ANALYSIS_TIME}.mem${m}" ]] || die "GSI member $m incomplete"
+done
 
 #-----------------------------------------------------------------------
 # Resolve namelist templates.
@@ -269,7 +277,8 @@ export DATA
 
 export pgmout="$DATA/OUTPUT.enkf"
 
-export KEEPDATA=YES
+source "$HOMEwofs/ush/wofs_da_data.sh"
+wofs_da_data_policy
 
 echo "=================================================="
 echo " WoFS ENKF"
@@ -302,4 +311,4 @@ else
 
 fi
 
-echo "[INFO] DATA retained: $DATA"
+wofs_da_data_finish

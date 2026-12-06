@@ -34,6 +34,17 @@ stage_file() {
     echo "[STAGED] $dst"
 }
 
+link_observation() {
+    local src="$1" dst="$2"
+    [[ -f "$src" && -r "$src" && -s "$src" ]] || die "Missing observation: $src"
+    if [[ "${GSI_OBS_PRIVATE_COPY:-NO}" == YES ]]; then
+        stage_file "$src" "$dst"
+    else
+        ln -s -- "$src" "$dst"
+        echo "[STAGED] $dst (shared observation)"
+    fi
+}
+
 link_coeff() {
     local src="$1"
     local dst
@@ -96,18 +107,18 @@ stage_file "$GSI_BACKGROUND" wrf_inout
 # 3. Stage observation files.
 #-----------------------------------------------------------------------
 
-stage_file "$GSI_DBZ_INPUT" dbzobs.nc
+link_observation "$GSI_DBZ_INPUT" dbzobs.nc
 
-stage_file "$GSI_VR_INPUT" vrobs.nc
+link_observation "$GSI_VR_INPUT" vrobs.nc
 
-stage_file "$GSI_CWP_INPUT" cwpobs.nc
+link_observation "$GSI_CWP_INPUT" cwpobs.nc
 
 # ABI input compatibility must be confirmed before execution.
 # Do not silently rename an unverified satellite product.
 
 if [[ "${GSI_ABI_INPUT_CONFIRMED:-NO}" == YES ]]; then
 
-    stage_file "$GSI_ABI_INPUT" abig19.nc
+    link_observation "$GSI_ABI_INPUT" abig19.nc
 
 else
 

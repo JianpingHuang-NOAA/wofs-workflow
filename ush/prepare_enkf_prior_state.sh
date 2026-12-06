@@ -17,15 +17,6 @@
 # The original BACKGROUND and previous STATE remain unchanged.
 #=======================================================================
 
-#SBATCH --job-name=wofs_prior_inf
-#SBATCH --account=wofs
-#SBATCH --partition=u1-compute
-#SBATCH --qos=debug
-#SBATCH --nodes=1
-#SBATCH --ntasks=36
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=300G
-#SBATCH --time=00:10:00
 
 set -eo pipefail
 
@@ -120,8 +111,8 @@ export NMEM_ENKF="$ENS_SIZE"
 [[ "$ENS_SIZE" =~ ^[1-9][0-9]*$ ]] || \
     die "Invalid ensemble size"
 
-[[ "${SLURM_NTASKS:-0}" == "$ENS_SIZE" ]] || \
-    die "Slurm MPI task count must equal ENS_SIZE"
+[[ "${SLURM_NTASKS:-0}" -ge "$ENS_SIZE" ]] || \
+    die "Slurm allocation must have at least ENS_SIZE tasks"
 
 #-----------------------------------------------------------------------
 # 2. Derive the previous analysis time.
@@ -222,7 +213,7 @@ PY
 # 4. Prepare private writable runtime.
 #-----------------------------------------------------------------------
 
-WORK_DIR="$(mktemp -d "$CYCLE_DIR/.prior_inf.XXXXXXXX")"
+WORK_DIR="$(mktemp -d "${DATA:?DATA is required}/prior_inf.XXXXXXXX")"
 
 export WORK_DIR
 
@@ -450,7 +441,13 @@ STATE_STAGE="$(mktemp -d "$CYCLE_DIR/.state_input.XXXXXXXX")"
 export BG_STAGE STATE_STAGE
 
 for mem in $(seq 1 "$ENS_SIZE"); do
-    mv "wrfinput_d01.$mem" "$BG_STAGE/"
+    if [[ "${data_keep:-no}" == yes ]]; then
+        cp --reflink=auto -p "wrfinput_d01.$mem" "$BG_STAGE/"
+    else
+        # Move when possible to avoid an extra ensemble-sized copy.
+        # BG_STAGE remains on failure for recovery.
+        mv "wrfinput_d01.$mem" "$BG_STAGE/"
+    fi
 done
 
 cp -p \

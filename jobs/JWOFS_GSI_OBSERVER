@@ -183,6 +183,10 @@ export subcyc="${ANALYSIS_TIME:10:2}"
 export HHMM="${ANALYSIS_TIME:8:4}"
 
 export DA_CYCLE_DIR="$DA_COM_DIR/$ANALYSIS_TIME"
+receipt="$DA_CYCLE_DIR/background_prep.complete"
+[[ -s "$receipt" ]] && grep -Fxq "analysis_time=$ANALYSIS_TIME" "$receipt" &&
+    grep -Fxq "background_dir=$BACKGROUND_DIR" "$receipt" &&
+    grep -Fxq 'status=COMPLETE' "$receipt" || die "BACKGROUND_PREP incomplete or background mismatch"
 
 export GSI_COMOUT="$DA_CYCLE_DIR/GSI_OBSERVER"
 export ENKF_COMOUT="$DA_CYCLE_DIR/ENKF"
@@ -194,13 +198,13 @@ export DA_STATE_DIR="$DA_CYCLE_DIR/STATE"
 
 export GSI_BACKGROUND="$BACKGROUND_DIR/wrfinput_d01.$ensmem"
 
-export GSI_DBZ_INPUT="$DA_RADAR_INPUT_DIR/$ANALYSIS_TIME/$HHMM-dbzobs.nc"
+export GSI_DBZ_INPUT="$DA_CYCLE_DIR/OBS_INPUT/dbzobs.nc"
 
-export GSI_VR_INPUT="$DA_RADAR_INPUT_DIR/$ANALYSIS_TIME/$HHMM-vrobs.nc"
+export GSI_VR_INPUT="$DA_CYCLE_DIR/OBS_INPUT/vrobs.nc"
 
-export GSI_CWP_INPUT="$DA_SAT_INPUT_DIR/$HHMM-cwpobs.nc"
+export GSI_CWP_INPUT="$DA_CYCLE_DIR/OBS_INPUT/cwpobs.nc"
 
-export GSI_ABI_INPUT="$DA_SAT_INPUT_DIR/$HHMM-goes.nc"
+export GSI_ABI_INPUT="$DA_CYCLE_DIR/OBS_INPUT/abig19.nc"
 
 export GSI_NAMELIST="$PARMgsi/wofs_gsiparm.anl"
 
@@ -254,8 +258,9 @@ export DATA
 
 export pgmout="$DATA/OUTPUT.gsi_observer"
 
-# Retain working files during initial development.
-export KEEPDATA=YES
+# Apply common DA working-directory retention policy.
+source "$HOMEwofs/ush/wofs_da_data.sh"
+wofs_da_data_policy
 
 echo "=================================================="
 echo " WoFS GSI_OBSERVER"
@@ -279,4 +284,4 @@ else
     exit "$rc"
 fi
 
-echo "[INFO] DATA retained: $DATA"
+wofs_da_data_finish

@@ -138,6 +138,25 @@ def resolve_resources(config, ensemble_size):
 
 def sbatch_arguments(values, stage):
 
+    if stage in ("background_prep_first", "background_prep_later"):
+        stages = (["background_mean", "init_inf"] if stage.endswith("first")
+                  else ["background_mean", "prior_inf", "background_mean", "grid_refl"])
+        resources = [dict(arg[2:].split("=", 1) for arg in sbatch_arguments(values, item))
+                     for item in stages]
+        def memory_bytes(value):
+            match = re.fullmatch(r"([1-9][0-9]*)([KMGTP]?)", value)
+            return int(match[1]) * 1024 ** ("KMGTP".index(match[2]) + 1 if match[2] else 2)
+        def seconds(value):
+            h, m, s = map(int, value.split(":"))
+            return h * 3600 + m * 60 + s
+        duration = sum(seconds(r["time"]) for r in resources)
+        memory = max((r["mem"] for r in resources), key=memory_bytes)
+        return [f"--nodes={max(int(r['nodes']) for r in resources)}",
+                f"--ntasks={max(int(r['ntasks']) for r in resources)}",
+                "--cpus-per-task=1", f"--mem={memory}",
+                f"--time={duration//3600:02d}:{duration//60%60:02d}:{duration%60:02d}"]
+
+
     if stage == "inflated_mean":
         stage = "background_mean"
 

@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+# CENTRAL_DA_RUNTIME_CONSUMERS_V1
+[[ $# == 2 ]] || { echo "Usage: $0 RUNTIME_CONFIG ANALYSIS_TIME" >&2; exit 1; }
+export HOMEwofs="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+export WOFS_PYTHON="${WOFS_PYTHON:-$HOMEwofs/python_env/bin/python3}"
+export RUNTIME_CONFIG="$(realpath -e "$1")" ANALYSIS_TIME="$2"
+expected_home="$HOMEwofs"
+exports="$("$WOFS_PYTHON" "$HOMEwofs/ush/read_da_runtime_config.py" "$RUNTIME_CONFIG" --format shell --keys HOMEwofs DATAROOT CDATE region DA_COM_DIR ENS_SIZE)"
+eval "$exports"
+[[ "$HOMEwofs" == "$expected_home" && "$DATAROOT" == /* && "$DA_COM_DIR" == /* && "$region" =~ ^[A-Za-z0-9_-]+$ && "$CDATE" =~ ^[0-9]{10}$ && "$ANALYSIS_TIME" =~ ^[0-9]{12}$ ]]
+source "$HOMEwofs/ush/wofs_da_data.sh"
+wofs_da_data_policy
+work_root="$DATAROOT/background_prep/$CDATE/$region/$ANALYSIS_TIME"
+mkdir -p "$work_root"
+export DATA="$(mktemp -d "$work_root/job.XXXXXXXX")"
+cd "$DATA"
+"$HOMEwofs/scripts/exwofs_background_prep.sh" "$RUNTIME_CONFIG" "$ANALYSIS_TIME"
+wofs_da_data_finish
+echo JWOFS_BACKGROUND_PREP_SUCCESS

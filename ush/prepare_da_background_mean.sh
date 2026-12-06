@@ -18,13 +18,6 @@
 #   NOAA Ursa
 #=======================================================================
 
-#SBATCH --job-name=wofs_da_mean
-#SBATCH --partition=u1-compute
-#SBATCH --nodes=1
-#SBATCH --ntasks=37
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=64G
-#SBATCH --time=00:10:00
 
 set -eo pipefail
 
@@ -65,7 +58,7 @@ FIELD_LIST=3
 
 REQUIRED_TASKS=$((ENS_SIZE + 1))
 
-if [[ "${SLURM_NTASKS:-0}" -ne "$REQUIRED_TASKS" ]]; then
+if [[ "${SLURM_NTASKS:-0}" -lt "$REQUIRED_TASKS" ]]; then
     echo "[ERROR] Submit with --ntasks=$REQUIRED_TASKS"
     exit 1
 fi
@@ -85,7 +78,7 @@ for mem in $(seq 1 "$ENS_SIZE"); do
     fi
 done
 
-WORK_DIR=$(mktemp -d "$BACKGROUND_DIR/.mean.XXXXXXXX")
+WORK_DIR=$(mktemp -d "${DATA:?DATA is required}/mean.XXXXXXXX")
 
 echo "=================================================="
 echo " WoFS DA background ensemble mean"
@@ -130,7 +123,7 @@ chmod u+rw "$WORK_DIR/wrfinput_d01.ensmean"
 
 echo "===== Execute ensemble averaging ====="
 
-srun --mpi=pmi2 \
+srun --mpi=pmi2 --ntasks="$REQUIRED_TASKS" --cpus-per-task=1 \
     "$AVERAGE_EXE" \
     "$FIELD_LIST" \
     "$WORK_DIR" \
@@ -162,37 +155,21 @@ from netCDF4 import Dataset
 background = Path(sys.argv[1])
 ens_size = int(sys.argv[2])
 
+names = ("U", "V", "T", "P", "PB", "QVAPOR")
 with Dataset("wrfinput_d01.ensmean") as ds:
-
-    for name in ("U", "V", "T", "P", "PB", "QVAPOR"):
-
-        var = ds.variables[name]
-
-        index = tuple(n // 2 for n in var.shape)
-
-        expected = 0.0
-
-        for mem in range(1, ens_size + 1):
-
-            with Dataset(background / f"wrfinput_d01.{mem}") as src:
-                expected += float(src.variables[name][index])
-
-        expected /= ens_size
-
-        actual = float(var[index])
-
-        if not np.isclose(
-            actual, expected, rtol=2.e-6, atol=1.e-6
-        ):
-            raise SystemExit(
-                f"[ERROR] {name}: "
-                f"actual={actual}, expected={expected}"
-            )
-
-        print(
-            f"[PASS] {name}: "
-            f"actual={actual:.8g}, expected={expected:.8g}"
-        )
+    indices = {name: tuple(n // 2 for n in ds.variables[name].shape) for name in names}
+    actual = {name: float(ds.variables[name][indices[name]]) for name in names}
+expected = dict.fromkeys(names, 0.0)
+# Open each member once, not once per variable.
+for mem in range(1, ens_size + 1):
+    with Dataset(background / f"wrfinput_d01.{mem}") as src:
+        for name in names:
+            expected[name] += float(src.variables[name][indices[name]])
+for name in names:
+    expected[name] /= ens_size
+    if not np.isclose(actual[name], expected[name], rtol=2.e-6, atol=1.e-6):
+        raise SystemExit(f"[ERROR] {name}: actual={actual[name]}, expected={expected[name]}")
+    print(f"[PASS] {name}: actual={actual[name]:.8g}, expected={expected[name]:.8g}")
 
 print("[PASS] Ensemble mean NetCDF validation")
 
@@ -202,9 +179,16 @@ PY
 # 6. Publish the validated output.
 #-----------------------------------------------------------------------
 
-mv -nT "$WORK_DIR/wrfinput_d01.ensmean" "$MEAN_FILE"
+MEAN_STAGE="$(mktemp "$BACKGROUND_DIR/.ensmean.XXXXXXXX")"
+if [[ "${data_keep:-no}" == yes ]]; then
+    cp --reflink=auto -p "$WORK_DIR/wrfinput_d01.ensmean" "$MEAN_STAGE"
+else
+    mv -fT "$WORK_DIR/wrfinput_d01.ensmean" "$MEAN_STAGE"
+fi
+mv -nT "$MEAN_STAGE" "$MEAN_FILE"
+cp -- stdout_mean "$BACKGROUND_DIR/ensemble_mean.log"
 
-if [[ -e "$WORK_DIR/wrfinput_d01.ensmean" ]]; then
+if [[ -e "$MEAN_STAGE" ]]; then
     echo "[ERROR] Ensemble mean publication failed"
     exit 1
 fi

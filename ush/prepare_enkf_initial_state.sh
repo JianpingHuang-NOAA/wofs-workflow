@@ -16,13 +16,6 @@
 #   NOAA Ursa
 #=======================================================================
 
-#SBATCH --job-name=wofs_init_inf
-#SBATCH --partition=u1-compute
-#SBATCH --nodes=1
-#SBATCH --ntasks=36
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=64G
-#SBATCH --time=00:05:00
 
 set -eo pipefail
 
@@ -95,8 +88,8 @@ for name in ENS_SIZE NLONS NLATS NLEVS; do
 
 done
 
-[[ "${SLURM_NTASKS:-0}" == "$ENS_SIZE" ]] || {
-    echo "[ERROR] Slurm task count must equal ENS_SIZE"
+[[ "${SLURM_NTASKS:-0}" -ge "$ENS_SIZE" ]] || {
+    echo "[ERROR] Slurm allocation must have at least ENS_SIZE tasks"
     exit 1
 }
 
@@ -141,7 +134,7 @@ fi
 mkdir -p "$(dirname "$STATE_INPUT_DIR")"
 
 WORK_DIR=$(mktemp -d \
-    "$(dirname "$STATE_INPUT_DIR")/.init_inf.XXXXXXXX")
+    "${DATA:?DATA is required}/init_inf.XXXXXXXX")
 
 echo "=================================================="
 echo " WoFS EnKF initial inflation preparation"

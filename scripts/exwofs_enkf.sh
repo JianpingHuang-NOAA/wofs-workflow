@@ -388,6 +388,12 @@ for ((mem=1; mem<=NMEM_ENKF; mem++)); do
 done
 
 cp -- enkf.nml "$PUBLISH_TMP/"
+# Legacy RUN_WOFS_RLT saves allobs_enkf for scientific evaluation.
+[[ -f allobs_enkf ]] || die "Missing EnKF observation output: allobs_enkf"
+cp -- allobs_enkf "$PUBLISH_TMP/"
+for file in diag_mean.*.output; do
+    [[ ! -f "$file" ]] || cp -- "$file" "$PUBLISH_TMP/"
+done
 
 cp -- "$pgmout" "$PUBLISH_TMP/"
 

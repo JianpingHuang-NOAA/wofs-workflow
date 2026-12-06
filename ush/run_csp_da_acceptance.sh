@@ -47,9 +47,7 @@ export DA_DRY_RUN="${DA_DRY_RUN:-YES}"
 [[ "$DA_DRY_RUN" == YES || "$DA_DRY_RUN" == NO ]] ||
     die "Invalid DA_DRY_RUN"
 
-CONTROLLER="$HOMEwofs/scripts/exwofs_da_cycling.sh"
-
-SUBMITTER="$HOMEwofs/workflow/shell/da/submit_da_cycling.sh"
+SUBMITTER="$HOMEwofs/ush/run_da_cycling.sh"
 
 #-----------------------------------------------------------------------
 # 1. Confirm source integration.
@@ -71,7 +69,7 @@ for marker in \
     DA_RESTART_PROTECTION_V1
 do
 
-    grep -qF "$marker" "$CONTROLLER" ||
+    grep -qF "$marker" "$SUBMITTER" ||
         die "Required integration missing: $marker"
 
     echo "[PASS] $marker"
@@ -204,14 +202,13 @@ eval "$RUNTIME_EXPORTS"
 
 # The submitter checks explicit authorization for real submissions.
 # Do not set scientific confirmation flags or analysis-candidate authorization.
+export DA_ADVANCE_LAST=NO
 export WRF_CYCLING_TIME_STEP=15
 export WRF_ADAPTIVE_TIME_STEP_MODE=legacy
 
 export DA_CONTROLLER_ACCOUNT="${DA_CONTROLLER_ACCOUNT:-wofs}"
 export DA_CONTROLLER_PARTITION="${DA_CONTROLLER_PARTITION:-u1-compute}"
 
-export DA_CHILD_WAIT_SECONDS=5400
-export DA_CHILD_POLL_SECONDS=10
 
 #-----------------------------------------------------------------------
 # 5. Experiment summary.

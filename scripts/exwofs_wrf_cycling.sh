@@ -172,6 +172,16 @@ WRF_OUTPUT="$DATA/wrfout_d01_${WRF_OUTPUT_TIME}"
 # all ensemble members have been staged successfully.
 #-----------------------------------------------------------------------
 
+# Publish essential member logs before DATA cleanup.
+log_dir="$DA_CYCLE_DIR/WRF_CYCLING/mem$(printf '%02d' "$MEMBER")/$(basename "$DATA")"
+mkdir -p "$(dirname "$log_dir")"
+log_stage="$(mktemp -d "$(dirname "$log_dir")/.logs.XXXXXXXX")"
+for file in rsl.out.0000 rsl.error.0000 OUTPUT.wrf OUTPUT.update_wrf_bc namelist.input; do
+    [[ ! -f "$file" ]] || cp -p -- "$file" "$log_stage/"
+done
+mv -nT -- "$log_stage" "$log_dir"
+[[ ! -e "$log_stage" ]] || die "WRF log publication failed"
+
 "$HOMEwofs/ush/publish_da_background.sh" \
     "$WRF_OUTPUT" \
     "$BACKGROUND_COMOUT" \

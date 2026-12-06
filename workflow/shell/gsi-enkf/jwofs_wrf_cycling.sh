@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash --login
 #SBATCH --job-name=wofs_wrf_cycling
 #SBATCH --account=wofs
 #SBATCH --partition=u1-compute

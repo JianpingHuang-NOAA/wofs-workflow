@@ -383,7 +383,8 @@ export DATA="$(mktemp -d "$WORK_ROOT/job.XXXXXXXX")"
 
 export pgmout="$DATA/OUTPUT.wrf_cycling"
 
-export KEEPDATA=YES
+source "$HOMEwofs/ush/wofs_da_data.sh"
+wofs_da_data_policy
 
 export WRF_NTASKS="${WRF_NTASKS:-128}"
 
@@ -420,4 +421,5 @@ echo "=================================================="
 
 "$HOMEwofs/scripts/exwofs_wrf_cycling.sh"
 
+wofs_da_data_finish
 echo "JWOFS_WRF_CYCLING_SUCCESS"

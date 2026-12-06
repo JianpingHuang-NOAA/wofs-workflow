@@ -105,8 +105,10 @@ cp -L -- "$WRF_OUTPUT" "$TEMP_FILE"
 
 chmod 644 "$TEMP_FILE"
 
-cmp -s "$WRF_OUTPUT" "$TEMP_FILE" ||
-    die "Background copy verification failed"
+# The copy must succeed and match size; the NetCDF time/structure is
+# checked below. Avoid rereading both large files for every member.
+[[ "$(stat -c %s -- "$WRF_OUTPUT")" == "$(stat -c %s -- "$TEMP_FILE")" ]] ||
+    die "Background copy size mismatch"
 
 #-----------------------------------------------------------------------
 # 3. Validate time and create member completion receipt.

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/bash --login
 #SBATCH --job-name=wofs_enkf
 #SBATCH --partition=u1-compute
 #SBATCH --nodes=1
