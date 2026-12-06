@@ -55,6 +55,40 @@ def replace_parameter(text, name, value, required=True):
     )
 
 
+def apply_time_step_policy(text, policy, time_step):
+    if policy == "template":
+        return text
+
+    lines = text.splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines)
+              if re.fullmatch(r"[ \t]*&domains[ \t]*(?:!.*)?", line.rstrip("\r\n"), re.I)]
+    if len(starts) != 1:
+        raise ValueError("Expected one &domains group")
+    start = starts[0]
+    end = next(i for i in range(start + 1, len(lines))
+               if re.fullmatch(r"[ \t]*/[ \t]*(?:!.*)?", lines[i].rstrip("\r\n")))
+    group = "".join(lines[start+1:end])
+    settings = {"use_adaptive_time_step": ".false."}
+    if policy == "legacy":
+        if not 2 <= time_step <= 20:
+            raise ValueError("Legacy adaptive mode requires time_step between 2 and 20")
+        settings = {
+            "use_adaptive_time_step": ".true.",
+            "step_to_output_time": ".true.",
+            "max_step_increase_pct": 5,
+            "starting_time_step": time_step,
+            "max_time_step": 20,
+            "min_time_step": 2,
+        }
+    for name, value in settings.items():
+        pattern = rf"(?im)^[ \t]*{name}[ \t]*=[^\n]*$"
+        if re.search(pattern, group):
+            group = replace_parameter(group, name, value)
+        else:
+            group += f" {name} = {value},\n"
+    return "".join(lines[:start+1]) + group + "".join(lines[end:])
+
+
 def main():
 
     parser = argparse.ArgumentParser(
@@ -96,7 +130,17 @@ def main():
         default=None
     )
 
+    parser.add_argument(
+        "--adaptive-time-step",
+        choices=("legacy", "fixed", "template"),
+        default=None,
+        help="Default: legacy for cycling; template for forecast"
+    )
+
     args = parser.parse_args()
+    policy = args.adaptive_time_step or (
+        "legacy" if args.mode == "cycling" else "template"
+    )
 
     duration = (
         args.end - args.start
@@ -234,6 +278,8 @@ def main():
             text, name, value, required=False
         )
 
+    text = apply_time_step_policy(text, policy, args.time_step)
+
     args.output.parent.mkdir(
         parents=True, exist_ok=True
     )
@@ -252,6 +298,7 @@ def main():
     print(f"Frames per outfile: {args.frames_per_outfile}")
     print(f"Cycling: {cycling_flag}")
     print(f"Grid:     {args.e_we} x {args.e_sn}")
+    print(f"Time step policy: {policy}")
     print("NAMELIST_GENERATION_SUCCESS")
 
 

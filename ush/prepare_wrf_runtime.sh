@@ -200,6 +200,10 @@ NAMELIST_ARGS=(
     --frames-per-outfile "$WRF_FRAMES_PER_OUTFILE"
 )
 
+if [[ -n "${WRF_ADAPTIVE_TIME_STEP_MODE:-}" ]]; then
+    NAMELIST_ARGS+=(--adaptive-time-step "$WRF_ADAPTIVE_TIME_STEP_MODE")
+fi
+
 if [[ -n "${WRF_AUXHIST2_INTERVAL:-}" ]]; then
 
     NAMELIST_ARGS+=(
@@ -219,6 +223,7 @@ wrf_mode=$WRF_MODE
 wrf_start_time=$WRF_START_TIME
 wrf_end_time=$WRF_END_TIME
 wrf_time_step=$WRF_TIME_STEP
+wrf_adaptive_time_step_mode=${WRF_ADAPTIVE_TIME_STEP_MODE:-default}
 wrf_radt=$WRF_RADT
 wrf_e_we=$WRF_E_WE
 wrf_e_sn=$WRF_E_SN
