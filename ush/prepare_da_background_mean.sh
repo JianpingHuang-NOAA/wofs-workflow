@@ -37,6 +37,13 @@ source "$HOMEwofs/ush/load_gsi_runtime_environment.sh"
 
 set -u
 
+# Honor the J-job setting (also support standalone legacy callers).
+keepdata_requested="${KEEPDATA:-${data_keep:-NO}}"
+case "${keepdata_requested^^}" in
+    YES|NO) ;;
+    *) echo "[ERROR] KEEPDATA must be YES or NO" >&2; exit 1 ;;
+esac
+
 export WOFS_PYTHON="${WOFS_PYTHON:-$HOMEwofs/python_env/bin/python3}"
 export OMP_NUM_THREADS=1
 export LC_ALL=C
@@ -180,7 +187,7 @@ PY
 #-----------------------------------------------------------------------
 
 MEAN_STAGE="$(mktemp "$BACKGROUND_DIR/.ensmean.XXXXXXXX")"
-if [[ "${data_keep:-no}" == yes ]]; then
+if [[ "${keepdata_requested^^}" == YES ]]; then
     cp --reflink=auto -p "$WORK_DIR/wrfinput_d01.ensmean" "$MEAN_STAGE"
 else
     mv -fT "$WORK_DIR/wrfinput_d01.ensmean" "$MEAN_STAGE"

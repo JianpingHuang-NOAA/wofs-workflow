@@ -383,8 +383,13 @@ export DATA="$(mktemp -d "$WORK_ROOT/job.XXXXXXXX")"
 
 export pgmout="$DATA/OUTPUT.wrf_cycling"
 
-source "$HOMEwofs/ush/wofs_da_data.sh"
-wofs_da_data_policy
+# NCO-style DATA retention; accept the legacy alias when KEEPDATA is unset.
+export KEEPDATA="${KEEPDATA:-${data_keep:-NO}}"
+export KEEPDATA="${KEEPDATA^^}"
+case "$KEEPDATA" in
+    YES|NO) ;;
+    *) echo "[ERROR] KEEPDATA must be YES or NO" >&2; exit 1 ;;
+esac
 
 export WRF_NTASKS="${WRF_NTASKS:-128}"
 
@@ -413,6 +418,7 @@ echo "Analysis directory: $ANALYSIS_DIR"
 echo "BC directory:       $BC_ROOT"
 echo "Background output:  $BACKGROUND_COMOUT"
 echo "DATA:               $DATA"
+echo "KEEPDATA:           $KEEPDATA"
 echo "=================================================="
 
 #-----------------------------------------------------------------------
@@ -421,5 +427,17 @@ echo "=================================================="
 
 "$HOMEwofs/scripts/exwofs_wrf_cycling.sh"
 
-wofs_da_data_finish
+# Remove DATA only after successful COM publication.
+if [[ "$KEEPDATA" == NO ]]; then
+    data_root="$(realpath -e -- "$DATAROOT")"
+    data_work="$(realpath -e -- "$DATA")"
+    [[ "$data_work" == "$data_root/"* && "$(basename "$data_work")" == job.* ]] || {
+        echo "[ERROR] Unsafe DATA cleanup path: $data_work" >&2
+        exit 1
+    }
+    cd "$(dirname "$data_work")"
+    rm -rf -- "$data_work"
+else
+    echo "[INFO] DATA retained: $DATA"
+fi
 echo "JWOFS_WRF_CYCLING_SUCCESS"

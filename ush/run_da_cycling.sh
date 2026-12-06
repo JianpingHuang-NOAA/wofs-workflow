@@ -212,8 +212,12 @@ fi
 # DA_DEPENDENCY_PROTECTION_V1
 # DA_RESTART_PROTECTION_V1
 source "$HOMEwofs/ush/load_da_resources.sh"
-source "$HOMEwofs/ush/wofs_da_data.sh"
-wofs_da_data_policy
+# J-jobs own KEEPDATA defaults and cleanup. Reject invalid input before submission.
+keepdata_requested="${KEEPDATA:-${data_keep:-NO}}"
+case "${keepdata_requested^^}" in
+    YES|NO) ;;
+    *) die "KEEPDATA must be YES or NO" ;;
+esac
 export DA_ACCOUNT="${DA_ACCOUNT:-${DA_CONTROLLER_ACCOUNT:-wofs}}"
 export DA_PARTITION="${DA_PARTITION:-${DA_CONTROLLER_PARTITION:-u1-compute}}"
 export DA_QOS="${DA_QOS:-debug}"

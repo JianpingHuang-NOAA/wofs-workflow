@@ -41,6 +41,13 @@ source "$HOMEwofs/ush/load_gsi_runtime_environment.sh"
 
 set -u
 
+# Honor the J-job setting (also support standalone legacy callers).
+keepdata_requested="${KEEPDATA:-${data_keep:-NO}}"
+case "${keepdata_requested^^}" in
+    YES|NO) ;;
+    *) echo "[ERROR] KEEPDATA must be YES or NO" >&2; exit 1 ;;
+esac
+
 export WOFS_PYTHON="${WOFS_PYTHON:-$HOMEwofs/python_env/bin/python3}"
 
 [[ -x "$WOFS_PYTHON" ]] || die "Python unavailable"
@@ -441,7 +448,7 @@ STATE_STAGE="$(mktemp -d "$CYCLE_DIR/.state_input.XXXXXXXX")"
 export BG_STAGE STATE_STAGE
 
 for mem in $(seq 1 "$ENS_SIZE"); do
-    if [[ "${data_keep:-no}" == yes ]]; then
+    if [[ "${keepdata_requested^^}" == YES ]]; then
         cp --reflink=auto -p "wrfinput_d01.$mem" "$BG_STAGE/"
     else
         # Move when possible to avoid an extra ensemble-sized copy.

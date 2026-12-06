@@ -75,7 +75,7 @@ The implementation includes:
 - WRF boundary updates and additive noise.
 - Short WRF cycling integrations.
 - Four NCO-style stages under `workflow/shell/gsi-enkf/`.
-- Common observation preparation and configurable `data_keep=yes/no`.
+- Common observation preparation and configurable `KEEPDATA=YES/NO`.
 - Direct Slurm dependencies via optional `ush/run_da_cycling.sh`.
 
 ### Development validation

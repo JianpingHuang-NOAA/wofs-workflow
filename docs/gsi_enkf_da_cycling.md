@@ -390,9 +390,11 @@ it for each member. WRF-specific preparation and perturbations remain in Step 4.
 
 ### DATA and COM
 
-Each J-job creates a unique job directory below DATAROOT. Set `data_keep=yes`
-to retain it or `data_keep=no` (default) to remove it after successful COM
-publication. `KEEPDATA=YES/NO` is also accepted; explicit `data_keep` wins.
+Each J-job creates a unique job directory below DATAROOT and explicitly
+sets and logs `KEEPDATA`. Set `KEEPDATA=YES` to retain it or `KEEPDATA=NO`
+(default) to remove it after successful COM publication. The legacy
+`data_keep=yes/no` alias is accepted when KEEPDATA is unset or empty;
+a nonempty KEEPDATA takes precedence.
 Failed jobs retain DATA; a failed publication may also leave a COM staging
 area for recovery. Large products may be moved into COM staging when DATA
 is not retained. Initial backgrounds link to persistent REAL_IC products,
@@ -425,7 +427,7 @@ use the existing acceptance launcher, with explicit science confirmations:
     export GSI_ABI_INPUT_CONFIRMED=YES
     export ENKF_SCIENCE_CONFIG_CONFIRMED=YES
     export WRF_ALLOW_ANALYSIS_CANDIDATE=YES
-    export data_keep=no
+    export KEEPDATA=NO
     export DA_ACCOUNT=wofs DA_PARTITION=u1-compute DA_QOS=debug
     export DA_BACKGROUND_PREP_WALLTIME=00:15:00
     bash ush/run_csp_da_acceptance.sh
