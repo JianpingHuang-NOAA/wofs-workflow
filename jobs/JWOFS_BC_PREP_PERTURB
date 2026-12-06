@@ -77,9 +77,19 @@ export HRRR_WRFPRS_DIR="${HRRR_WRFPRS_DIR:-/public/data/grids/hrrr/conus/wrfprs/
 
 export NCL_SCRIPTS="${NCL_SCRIPTS:-${HOMEwofs}/util}"
 
-# Preserve user-provided configuration
-export SOIL_FROM_WRFPRS="${SOIL_FROM_WRFPRS:-0}"
+# Preserve configuration loaded by the launcher or explicitly
+# supplied by the user. Use the validated scientific default
+# for direct J-job execution when no value is supplied.
+export SOIL_FROM_WRFPRS="${SOIL_FROM_WRFPRS:-1}"
 export MIN_FILE_SIZE="${MIN_FILE_SIZE:-1000000000}"
+
+case "${SOIL_FROM_WRFPRS}" in
+    0|1) ;;
+    *)
+        echo "ERROR: SOIL_FROM_WRFPRS must be 0 or 1." >&2
+        exit 1
+        ;;
+esac
 
 # Resolve output paths according to the execution mode.
 export BC_PREP_MODE="${BC_PREP_MODE:-regression}"

@@ -70,7 +70,7 @@ fi
 
 # Make sure SOIL_FROM_WRFPRS is set
 if [ ! "${SOIL_FROM_WRFPRS}" ]; then
-  SOIL_FROM_WRFPRS=0
+  SOIL_FROM_WRFPRS=1
 fi
 
 # Make sure MIN_FILE_SIZE is set
@@ -326,15 +326,26 @@ do
 done
 
 if [ ${SOIL_FROM_WRFPRS} -eq 1 ]; then
-  wgrib2 ${unperturbed_forecast} -not_if "SOILW" -grib unperturbed_no_soilw_${FF}.grib2
-  wgrib2 ${hrrr_wrfprs_file} -match ":TSOIL:" -grib TSOIL_${FF}.grib2
-  wgrib2 ${hrrr_wrfprs_file} -match ":SOILW:" -grib SOILW_${FF}.grib2
-  ${CAT} unperturbed_no_soilw_${FF}.grib2 TSOIL_${FF}.grib2 SOILW_${FF}.grib2 TMP_${FF}.grib2 UGRD_${FF}.grib2 VGRD_${FF}.grib2 SPFH_${FF}.grib2 HGT_${FF}.grib2 TMP_other_${FF}.grib2 UGRD_other_${FF}.grib2 VGRD_other_${FF}.grib2 SPFH_other_${FF}.grib2 HGT_other_${FF}.grib2 > ${target_file}
+  # Replace both native soil variables with WRFPRS soil fields.
+  wgrib2 "${unperturbed_forecast}" \
+      -not ":TSOIL:" -not ":SOILW:" \
+      -grib "unperturbed_no_soil_${FF}.grib2" || exit 1
+  wgrib2 "${hrrr_wrfprs_file}" -match ":TSOIL:" -grib "TSOIL_${FF}.grib2" || exit 1
+  if [ ! -s "TSOIL_${FF}.grib2" ]; then
+    echo "ERROR: Missing WRFPRS TSOIL records" >&2
+    exit 1
+  fi
+  wgrib2 "${hrrr_wrfprs_file}" -match ":SOILW:" -grib "SOILW_${FF}.grib2" || exit 1
+  if [ ! -s "SOILW_${FF}.grib2" ]; then
+    echo "ERROR: Missing WRFPRS SOILW records" >&2
+    exit 1
+  fi
+  ${CAT} unperturbed_no_soil_${FF}.grib2 TSOIL_${FF}.grib2 SOILW_${FF}.grib2 TMP_${FF}.grib2 UGRD_${FF}.grib2 VGRD_${FF}.grib2 SPFH_${FF}.grib2 HGT_${FF}.grib2 TMP_other_${FF}.grib2 UGRD_other_${FF}.grib2 VGRD_other_${FF}.grib2 SPFH_other_${FF}.grib2 HGT_other_${FF}.grib2 > "${target_file}" || exit 1
   ${RM} TSOIL_${FF}.grib2
   ${RM} SOILW_${FF}.grib2
-  ${RM} unperturbed_no_soilw_${FF}.grib2
+  ${RM} unperturbed_no_soil_${FF}.grib2
 else
-  ${CAT} ${unperturbed_forecast} TMP_${FF}.grib2 UGRD_${FF}.grib2 VGRD_${FF}.grib2 SPFH_${FF}.grib2 HGT_${FF}.grib2 TMP_other_${FF}.grib2 UGRD_other_${FF}.grib2 VGRD_other_${FF}.grib2 SPFH_other_${FF}.grib2 HGT_other_${FF}.grib2 > ${target_file}
+  ${CAT} ${unperturbed_forecast} TMP_${FF}.grib2 UGRD_${FF}.grib2 VGRD_${FF}.grib2 SPFH_${FF}.grib2 HGT_${FF}.grib2 TMP_other_${FF}.grib2 UGRD_other_${FF}.grib2 VGRD_other_${FF}.grib2 SPFH_other_${FF}.grib2 HGT_other_${FF}.grib2 > "${target_file}" || exit 1
 fi
 
 # Check file size (to catch intermittent Jet problem)
@@ -342,6 +353,13 @@ file_size=$(wc -c ${target_file} | awk '{print $1}')
 ${ECHO} "size of wrfnat file = ${file_size}"
 if [ ${file_size} -lt ${MIN_FILE_SIZE} ]; then
   ${ECHO} "file too small ... exiting"
+  exit 1
+fi
+
+# Validate the complete nine-level soil inventory before publication.
+if ! "${PY}" "${HOMEwofs}/ush/validate_bc_soil_grib.py" "${target_file}"
+then
+  echo "ERROR: Perturbed HRRR soil inventory validation failed" >&2
   exit 1
 fi
 

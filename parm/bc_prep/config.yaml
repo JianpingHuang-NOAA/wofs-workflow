@@ -92,9 +92,11 @@ perturb:
   protected_work_root: ""
   protected_com_root: ""
 
-  # Legacy operational and regression XML both specify 0.
-  # Values 0 and 1 are supported; regression validation used 0.
-  soil_from_wrfprs: 0
+  # Earlier legacy XML configurations specified 0.
+  # Use 1 to obtain complete soil temperature and soil moisture
+  # fields from HRRR WRFPRS files (nine levels each).
+  # Set to 0 to retain soil fields from the native HRRR input.
+  soil_from_wrfprs: 1
 
   # Legacy Rocoto minimum GRIB2 file size in bytes.
   min_file_size: 1000000000
