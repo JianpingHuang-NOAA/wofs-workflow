@@ -153,6 +153,18 @@ def main():
 
             values[name] = str(value)
 
+    # Validate the background ensemble averaging method.
+    method = values.get(
+        "DA_BACKGROUND_MEAN_METHOD", "FORTRAN"
+    ).upper()
+
+    if method not in (
+        "FORTRAN", "LEGACY_NCO", "NCO_EQUAL_WEIGHT"
+    ):
+        fail(f"Invalid DA_BACKGROUND_MEAN_METHOD: {method}")
+
+    values["DA_BACKGROUND_MEAN_METHOD"] = method
+
     # CENTRAL_DA_RESOURCES_V1
     resource_values = resolve_resources(
         cfg["da_resources"], int(values["ENS_SIZE"])

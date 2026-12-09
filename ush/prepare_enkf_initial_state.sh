@@ -100,7 +100,10 @@ EXPECTED_CYCLE="$DA_COM_DIR/$ANALYSIS_TIME"
     exit 1
 }
 
-[[ "$STATE_INPUT_DIR" == "$(realpath -m "$EXPECTED_CYCLE/STATE_INPUT")" ]] || {
+# Accept the new INITIAL_STATE location and retain the standalone
+# initialization interface for existing callers.
+[[ "$STATE_INPUT_DIR" == "$(realpath -m "$EXPECTED_CYCLE/INITIAL_STATE")" ||
+   "$STATE_INPUT_DIR" == "$(realpath -m "$EXPECTED_CYCLE/STATE_INPUT")" ]] || {
     echo "[ERROR] State input directory mismatch"
     exit 1
 }

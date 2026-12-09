@@ -515,3 +515,245 @@ operationally validated.
 - [UPP FIX provisioning](upp_fix_provisioning.md)
 - [BC_PREP configuration](bc_prep_configuration.md)
 - [BC_PREP perturbation](bc_prep_perturb_execution.md)
+
+### Explicit archived-case observation selection
+
+By default the existing four-product observation requirement is unchanged.
+For archived experiments, optionally export `DA_OBS_SELECTION_FILE` pointing
+to a text file outside the repository with one `YYYYMMDDHHMM dbz [vr] [cwp] [abi]`
+row per requested cycle. DBZ is required for the existing reflectivity/noise
+workflow. Selected files must exist and be readable and nonempty. The
+submitter checks all requested cycles before submission. BACKGROUND_PREP
+publishes selected files, source paths, and a cycle-specific `gsiparm.anl`
+with only the selected rows; retained row settings are unchanged.
+GSI_OBSERVER consumes that snapshot. ENKF requires conventional diagnostics
+for every member, and ABI G19 diagnostics when ABI is selected. ABI selection
+requires the existing compatibility confirmation. This option does not
+change EnKF scientific namelist settings or support observation-free cycles.
+When ABI is not selected, STATE publication requires both inflation files;
+satellite bias outputs may be absent, but if present both must be nonempty.
+The normal ABI-enabled workflow retains its existing bias-output requirement.
+
+For controlled reproducibility experiments, the runtime configuration may
+specify `WRF_ADDITIVE_NOISE_SEED` as a positive integer up to 2147483647.
+When unset, the existing deterministic cycle/member-specific seed is used.
+The actual seed is recorded in the additive-noise receipt. A fixed seed is
+an experimental override, not the standard ensemble perturbation policy.
+
+## 12. Three-cycle scientific reproducibility validation on Ursa
+
+### 12.1 Validation scope
+
+The four-step NCO-style GSI/EnKF data assimilation and WRF
+cycling workflow was validated on NOAA Ursa using the
+following retrospective case:
+
+- Domain: CSP.
+- Case date: November 2, 2026.
+- Ensemble size: 36 members.
+- Analysis cycles: 1500, 1515, and 1530 UTC.
+- Cycling end times: 1515, 1530, and 1545 UTC.
+- Assimilated observations: radar reflectivity (DBZ)
+  and cloud water path (CWP).
+- GSI Observer: 24 MPI tasks and 2 OpenMP threads per task.
+- EnKF: 36 MPI tasks.
+- WRF cycling: 128 MPI tasks and one thread per task.
+
+Controlled experiments used identical scientific inputs,
+including member backgrounds, observation snapshots,
+inflation states, member physics configurations, and
+boundary conditions.
+
+The converted and legacy GSI executables were compared
+under the same scientific configuration. Both diagnostic
+streams were processed independently using the converted
+EnKF executable.
+
+Separate controlled experiments compared the converted
+and legacy boundary-update and WRF executables.
+
+### 12.2 Legacy-compatible runtime settings
+
+The controlled reproducibility experiments used:
+
+- DA_BACKGROUND_MEAN_METHOD=LEGACY_NCO
+- PRIOR_INF_DAMPING=0.9
+- WRF_ADDITIVE_NOISE_SEED=1
+- Legacy-compatible adaptive WRF time stepping.
+- Explicit archived-case DBZ and CWP observation selection.
+
+The LEGACY_NCO ensemble mean method reproduces the
+historical 37-input averaging procedure.
+
+The supported ensemble mean methods are:
+
+| Method | Description |
+|---|---|
+| FORTRAN | Existing parallel ensemble averaging; default |
+| LEGACY_NCO | Historical NCO averaging compatibility |
+| NCO_EQUAL_WEIGHT | Equal-weight averaging of ENS_SIZE members |
+
+The controlled legacy reproducibility results reported
+below apply to LEGACY_NCO, not automatically to every
+supported ensemble mean method.
+
+The explicit additive-noise seed is intended for controlled
+reproducibility experiments. Normal execution retains
+the deterministic per-cycle and per-member seed policy
+when WRF_ADDITIVE_NOISE_SEED is not specified.
+
+### 12.3 Consolidated validation results
+
+| Validation component | 1500 UTC | 1515 UTC | 1530 UTC |
+|---|---:|---:|---:|
+| Observation inputs | Exact | Exact | Exact |
+| Original background members | 36/36 | 36/36 | 36/36 |
+| Inflated background members | 36/36 | 36/36 | 36/36 |
+| Ensemble mean numerical values | Exact | Exact | Exact |
+| GSI radar diagnostic values | Exact | Exact | Exact |
+| GSI CWP columns 1-23 | Exact | Exact | Exact |
+| CWP column 24 differing values | 108 | 36 | 0 |
+| GSI whole-file byte identity | 0/36 | 0/36 | 36/36 |
+| EnKF analysis byte identity | 36/36 | 36/36 | 36/36 |
+| EnKF inflation and bias state byte identity | 4/4 | 4/4 | 4/4 |
+| Controlled integrated WRF background byte identity | 36/36 | 36/36 | 36/36 |
+
+Across the three controlled DA cycles:
+
+- 108 of 108 EnKF analysis files were byte-identical.
+- 12 of 12 EnKF inflation and bias state files were
+  byte-identical.
+- 108 of 108 controlled WRF background comparisons
+  were byte-identical.
+- All 36 complete GSI diagnostic files at 1530 UTC
+  were byte-identical.
+
+The final 1530-1545 UTC integrated cycling experiment
+completed all 36 members in both experiment directories,
+including radar-based additive noise, boundary updates,
+WRF integration, and next-cycle background publication.
+
+### 12.4 Explained metadata and diagnostic differences
+
+#### Ensemble mean metadata
+
+The original and inflated ensemble means at 1515 and
+1530 UTC had identical raw variable values.
+
+Their whole-file differences were confined to the
+following global NetCDF attributes:
+
+- history
+- history_of_appended_files
+
+These attributes contain execution timestamps generated
+by the NCO ncea and ncks commands.
+
+The provenance metadata is preserved.
+
+#### Historical EnKF NetCDF metadata
+
+A separate historical EnKF comparison using archived
+legacy GSI diagnostics and compatible inflation inputs
+found all 11,640 member-variable arrays to be bitwise
+identical across the 36-member ensemble.
+
+The whole-file differences were attributed to the
+description and units attributes of XTIME.
+
+Synchronizing only these attributes in independent
+validation copies produced byte-identical files for
+all 36 members. Original files were not modified.
+
+#### CWP diagnostic column 24
+
+The controlled GSI comparisons identified 108 differing
+column-24 values at 1500 UTC and 36 at 1515 UTC.
+
+No column-24 differences occurred at 1530 UTC.
+
+Column 24 was not explicitly referenced by the inspected
+EnKF conventional observation reader. The subsequent
+controlled EnKF experiments produced byte-identical
+analysis and state outputs for all 36 members at each
+of the three cycles.
+
+### 12.5 Independent legacy executable sensitivity
+
+At 1500 and 1515 UTC, controlled boundary-update and
+WRF executable comparisons produced byte-identical
+outputs for all 36 members when supplied with identical
+initial and boundary conditions and namelists.
+
+A separate 1515 UTC additive-noise executable comparison
+used identical input files, perturbation parameters,
+radar locations, and random seeds.
+
+Results:
+
+- 33 of 36 perturbed initial-condition files were
+  byte-identical.
+- Members 1, 10, and 26 each differed at one QVAPOR
+  grid point.
+- The maximum absolute QVAPOR difference was
+  9.094947017729282e-13 kg/kg.
+- No other variable or metadata differences were found
+  in the three affected files.
+
+Independent legacy boundary-update and WRF integration
+of the three affected members produced identical output
+for member 26, but differences remained for members
+1 and 10 at 1530 UTC.
+
+These results demonstrate sensitivity to very small
+initial-condition perturbations. Some localized WRF
+differences were appreciable despite small domain-wide
+errors.
+
+Independent propagation of these differences through
+the subsequent 1530 UTC analysis and 1545 UTC background
+has not yet been evaluated.
+
+### 12.6 Scientific validation conclusion
+
+The converted four-step NCO workflow successfully
+executed three consecutive DA cycles on Ursa.
+
+Controlled GSI/EnKF experiments demonstrated exact
+EnKF analysis and state reproducibility for all
+108 member analyses and 12 state files.
+
+Controlled WRF cycling demonstrated exact next-cycle
+background reproducibility for all 108 member
+comparisons.
+
+These results support the reproducibility of the
+converted workflow under the documented controlled
+scientific inputs and runtime settings.
+
+They do not establish unconditional end-to-end
+byte-for-byte identity with an independently executed
+historical legacy workflow.
+
+Additional validation with other domains, cases,
+observation combinations, and independent legacy
+additive-noise propagation remains appropriate.
+
+### 12.7 Validation experiment inventory
+
+| Experiment | Purpose |
+|---|---|
+| E4.47 | Historical EnKF all-variable and metadata audit |
+| E4.48 | 1500 UTC full-ensemble GSI comparison |
+| E4.49 | 1500 UTC controlled EnKF comparison |
+| E4.50 | 1500-1515 UTC boundary update and WRF cycling |
+| E4.51 | 1515 UTC background, GSI, and EnKF comparison |
+| E4.52 | Independent additive-noise executable comparison |
+| E4.53 | Controlled boundary-update comparison |
+| E4.54 | Controlled WRF executable comparison |
+| E4.55 | Integrated 1515-1530 UTC WRF cycling |
+| E4.56 | Independent legacy additive-noise propagation |
+| E4.57 | 1530 UTC background preparation and metadata audit |
+| E4.58 | 1530 UTC full-ensemble GSI comparison |
+| E4.59 | 1530 UTC EnKF analysis and state comparison |
+| E4.60 | Integrated 1530-1545 UTC WRF cycling |

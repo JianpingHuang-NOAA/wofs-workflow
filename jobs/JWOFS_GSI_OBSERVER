@@ -207,6 +207,20 @@ export GSI_CWP_INPUT="$DA_CYCLE_DIR/OBS_INPUT/cwpobs.nc"
 export GSI_ABI_INPUT="$DA_CYCLE_DIR/OBS_INPUT/abig19.nc"
 
 export GSI_NAMELIST="$PARMgsi/wofs_gsiparm.anl"
+export GSI_OBS_SELECTION="$DA_CYCLE_DIR/OBS_INPUT/selected.txt"
+obs_required=("$GSI_DBZ_INPUT" "$GSI_VR_INPUT" "$GSI_CWP_INPUT")
+if [[ -n "${DA_OBS_SELECTION_FILE:-}" || -e "$GSI_OBS_SELECTION" ]]; then
+    [[ -s "$GSI_OBS_SELECTION" ]] || die "Missing observation selection snapshot"
+    export GSI_NAMELIST="$DA_CYCLE_DIR/OBS_INPUT/gsiparm.anl"
+    obs_required=("$GSI_DBZ_INPUT")
+    while IFS= read -r name; do
+        case "$name" in
+            dbzobs.nc|vrobs.nc|cwpobs.nc|abig19.nc)
+                obs_required+=("$DA_CYCLE_DIR/OBS_INPUT/$name") ;;
+            *) die "Invalid selected observation: $name" ;;
+        esac
+    done < "$GSI_OBS_SELECTION"
+fi
 
 #-----------------------------------------------------------------------
 # Check required resources.
@@ -220,9 +234,7 @@ export GSI_NAMELIST="$PARMgsi/wofs_gsiparm.anl"
 
 for file in \
     "$GSI_BACKGROUND" \
-    "$GSI_DBZ_INPUT" \
-    "$GSI_VR_INPUT" \
-    "$GSI_CWP_INPUT" \
+    "${obs_required[@]}" \
     "$GSI_NAMELIST" \
     "$ANAVINFO" \
     "$BERROR" \

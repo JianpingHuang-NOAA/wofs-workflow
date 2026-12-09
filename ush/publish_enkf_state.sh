@@ -39,12 +39,22 @@ if [[ -e "$STATE_DIR" || -L "$STATE_DIR" ]]; then
     exit 1
 fi
 
-STATE_FILES=(
-    prior_inf_d01.1
-    prior_inf_sd_d01.1
-    satbias_ang.out
-    satbias_out.int
-)
+STATE_FILES=(prior_inf_d01.1 prior_inf_sd_d01.1)
+BIAS_FILES=(satbias_ang.out satbias_out.int)
+# Conventional-only EnKF may not produce satellite bias outputs.
+# Retain the strict requirement for the normal ABI-enabled workflow.
+case "${ENKF_EXPECT_ABI:-YES}" in
+    YES) STATE_FILES+=("${BIAS_FILES[@]}") ;;
+    NO)
+        if [[ -e "$SOURCE_DIR/${BIAS_FILES[0]}" || -L "$SOURCE_DIR/${BIAS_FILES[0]}" ||
+              -e "$SOURCE_DIR/${BIAS_FILES[1]}" || -L "$SOURCE_DIR/${BIAS_FILES[1]}" ]]; then
+            STATE_FILES+=("${BIAS_FILES[@]}")
+        else
+            echo "[INFO] No satellite bias output for conventional-only EnKF"
+        fi
+        ;;
+    *) echo "[ERROR] Invalid ENKF_EXPECT_ABI" >&2; exit 1 ;;
+esac
 
 #-----------------------------------------------------------------------
 # 1. Validate required source files.

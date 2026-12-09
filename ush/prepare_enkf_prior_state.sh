@@ -1,7 +1,7 @@
 #!/bin/bash
 #=======================================================================
 # Purpose:
-#   Prepare prior adaptive inflation for a subsequent WoFS DA cycle.
+#   Prepare prior adaptive inflation for any WoFS DA cycle.
 #
 # Usage:
 #   prepare_enkf_prior_state.sh DA_RUNTIME_CONFIG ANALYSIS_TIME
@@ -146,13 +146,16 @@ if minutes <= 0:
 
 interval = timedelta(minutes=minutes)
 
-if not start < current <= end:
-    raise SystemExit("Not a subsequent DA cycle")
+if not start <= current <= end:
+    raise SystemExit("Analysis time outside DA schedule")
 
 if (current - start) % interval:
     raise SystemExit("Analysis time is not aligned with DA schedule")
 
-print((current - interval).strftime("%Y%m%d%H%M"))
+if current == start:
+    print("NONE")
+else:
+    print((current - interval).strftime("%Y%m%d%H%M"))
 PY
 )" || die "Unable to derive previous analysis time"
 
@@ -161,7 +164,14 @@ export PREVIOUS_ANALYSIS_TIME
 CYCLE_DIR="$DA_COM_DIR/$ANALYSIS_TIME"
 
 export BACKGROUND_DIR="$CYCLE_DIR/BACKGROUND"
-export PREVIOUS_STATE_DIR="$DA_COM_DIR/$PREVIOUS_ANALYSIS_TIME/STATE"
+# E4.37: The first cycle consumes the newly initialized state.
+if [[ "$PREVIOUS_ANALYSIS_TIME" == NONE ]]; then
+    export FIRST_CYCLE=1
+    export PREVIOUS_STATE_DIR="$CYCLE_DIR/INITIAL_STATE"
+else
+    export FIRST_CYCLE=0
+    export PREVIOUS_STATE_DIR="$DA_COM_DIR/$PREVIOUS_ANALYSIS_TIME/STATE"
+fi
 export INFLATED_DIR="$CYCLE_DIR/BACKGROUND_INFLATED"
 export STATE_INPUT_DIR="$CYCLE_DIR/STATE_INPUT"
 
@@ -171,14 +181,24 @@ ENKF_TEMPLATE="$HOMEwofs/ush/wofs_enkf_wrf_namelist.sh"
 [[ -x "$PRIOR_INF_EXE" ]] || die "Missing prior_inf executable"
 [[ -s "$ENKF_TEMPLATE" ]] || die "Missing EnKF namelist template"
 
-[[ -s "$BACKGROUND_DIR/background_complete.json" ]] || \
-    die "Background publication incomplete"
+if [[ "$FIRST_CYCLE" == 1 ]]; then
+    [[ -s "$BACKGROUND_DIR/BACKGROUND_SOURCE.txt" ]] ||
+        die "Initial background publication incomplete"
+else
+    [[ -s "$BACKGROUND_DIR/background_complete.json" ]] ||
+        die "Background publication incomplete"
+fi
 
 [[ -s "$BACKGROUND_DIR/wrfinput_d01.ensmean" ]] || \
     die "Missing background ensemble mean"
 
-[[ -s "$PREVIOUS_STATE_DIR/state_complete.json" ]] || \
-    die "Previous EnKF STATE incomplete"
+if [[ "$FIRST_CYCLE" == 1 ]]; then
+    [[ -s "$PREVIOUS_STATE_DIR/initial_state.complete" ]] ||
+        die "Initial inflation state incomplete"
+else
+    [[ -s "$PREVIOUS_STATE_DIR/state_complete.json" ]] ||
+        die "Previous EnKF STATE incomplete"
+fi
 
 #-----------------------------------------------------------------------
 # 3. Protect published directories.
@@ -200,18 +220,58 @@ from pathlib import Path
 bg = Path(os.environ["BACKGROUND_DIR"])
 state = Path(os.environ["PREVIOUS_STATE_DIR"])
 
-b = json.loads((bg / "background_complete.json").read_text())
-s = json.loads((state / "state_complete.json").read_text())
+if os.environ["FIRST_CYCLE"] == "1":
 
-assert b["status"] == "BACKGROUND_COMPLETE"
-assert b["valid_time"] == os.environ["ANALYSIS_TIME"]
-assert b["region"] == os.environ["region"]
-assert b["ensemble_size"] == int(os.environ["ENS_SIZE"])
-assert b["completed_members"] == int(os.environ["ENS_SIZE"])
+    import math
 
-assert s["status"] == "STATE_COMPLETE"
-assert s["analysis_time"] == os.environ["PREVIOUS_ANALYSIS_TIME"]
-assert s["inflation_validated"] is True
+    def read_receipt(path):
+        result = {}
+        for line in path.read_text().splitlines():
+            key, value = line.split("=", 1)
+            assert key not in result, key
+            result[key] = value
+        return result
+
+    b = read_receipt(bg / "BACKGROUND_SOURCE.txt")
+    s = read_receipt(state / "initial_state.complete")
+
+    assert int(b["ENS_SIZE"]) == int(os.environ["ENS_SIZE"])
+
+    assert s["status"] == "COMPLETE"
+    assert s["analysis_time"] == os.environ["ANALYSIS_TIME"]
+    assert int(s["ensemble_size"]) == int(os.environ["ENS_SIZE"])
+    assert Path(s["background_dir"]).resolve() == bg.resolve()
+
+    def number(value):
+        return float(value.replace("D", "E").replace("d", "e"))
+
+    for key, envkey in (
+        ("prior_inf_initial", "PRIOR_INF_INITIAL"),
+        ("prior_inf_sd_initial", "PRIOR_INF_SD_INITIAL"),
+    ):
+        assert math.isclose(
+            number(s[key]),
+            number(os.environ[envkey]),
+            rel_tol=0,
+            abs_tol=1.e-10,
+        ), key
+
+    print("[PASS] Initial inflation receipt validated")
+
+else:
+
+    b = json.loads((bg / "background_complete.json").read_text())
+    s = json.loads((state / "state_complete.json").read_text())
+
+    assert b["status"] == "BACKGROUND_COMPLETE"
+    assert b["valid_time"] == os.environ["ANALYSIS_TIME"]
+    assert b["region"] == os.environ["region"]
+    assert b["ensemble_size"] == int(os.environ["ENS_SIZE"])
+    assert b["completed_members"] == int(os.environ["ENS_SIZE"])
+
+    assert s["status"] == "STATE_COMPLETE"
+    assert s["analysis_time"] == os.environ["PREVIOUS_ANALYSIS_TIME"]
+    assert s["inflation_validated"] is True
 
 print("[PASS] Input publication receipts validated")
 PY
@@ -447,6 +507,31 @@ STATE_STAGE="$(mktemp -d "$CYCLE_DIR/.state_input.XXXXXXXX")"
 
 export BG_STAGE STATE_STAGE
 
+if [[ "$FIRST_CYCLE" == 1 ]]; then
+
+    cp --reflink=auto -p \
+        "$BACKGROUND_DIR/wrfinput_d01.ensmean" \
+        "$BG_STAGE/wrfinput_d01.ensmean"
+
+    cp -p "$BACKGROUND_DIR/ensemble_mean.log" \
+        "$BG_STAGE/ensemble_mean.log"
+
+    chmod u+w "$BG_STAGE/ensemble_mean.log"
+
+    printf '%s\n' \
+        "ENSEMBLE_MEAN_STAGE=PRE_INFLATION" \
+        "ENSEMBLE_MEAN_SOURCE=$BACKGROUND_DIR/wrfinput_d01.ensmean" \
+        >> "$BG_STAGE/ensemble_mean.log"
+
+    cmp -s \
+        "$BACKGROUND_DIR/wrfinput_d01.ensmean" \
+        "$BG_STAGE/wrfinput_d01.ensmean" ||
+        die "Pre-inflation mean changed"
+
+    echo "[PASS] First-cycle pre-inflation mean preserved"
+
+fi
+
 for mem in $(seq 1 "$ENS_SIZE"); do
     if [[ "${keepdata_requested^^}" == YES ]]; then
         cp --reflink=auto -p "wrfinput_d01.$mem" "$BG_STAGE/"
@@ -486,7 +571,12 @@ background = {
     **common,
     "status": "INFLATED_MEMBERS_COMPLETE",
     "completed_members": int(os.environ["ENS_SIZE"]),
-    "ensemble_mean_included": False,
+    "ensemble_mean_included": os.environ["FIRST_CYCLE"] == "1",
+    "ensemble_mean_stage": (
+        "PRE_INFLATION"
+        if os.environ["FIRST_CYCLE"] == "1"
+        else "PENDING"
+    ),
     "state_input_dir": os.environ["STATE_INPUT_DIR"],
 }
 
@@ -528,7 +618,11 @@ echo "[PASS] BACKGROUND_INFLATED published"
 
 echo "INFLATED_BACKGROUND=$INFLATED_DIR"
 echo "STATE_INPUT=$STATE_INPUT_DIR"
-echo "ENSEMBLE_MEAN_PENDING"
+if [[ "$FIRST_CYCLE" == 1 ]]; then
+    echo "ENSEMBLE_MEAN_PRE_INFLATION_PRESERVED"
+else
+    echo "ENSEMBLE_MEAN_PENDING"
+fi
 echo "PRIOR_INFLATION_SUCCESS"
 
 echo "[INFO] Work directory retained: $WORK_DIR"

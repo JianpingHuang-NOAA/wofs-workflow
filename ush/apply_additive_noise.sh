@@ -74,6 +74,7 @@ read -r NLOC ISEED < <(
         "$MEMBER" \
         "$ENS_SIZE" <<'PY'
 import sys
+import os
 import json
 import math
 from datetime import datetime, timezone
@@ -145,6 +146,14 @@ epoch = datetime(2020, 1, 1, tzinfo=timezone.utc)
 minutes = int((dt - epoch).total_seconds() // 60)
 
 seed = minutes * ens_size + member
+
+# Optional explicit seed for controlled reproducibility experiments.
+# The normal per-cycle/per-member policy remains the default.
+requested_seed = os.environ.get("WRF_ADDITIVE_NOISE_SEED", "")
+if requested_seed:
+    if not requested_seed.isascii() or not requested_seed.isdecimal():
+        raise RuntimeError("WRF_ADDITIVE_NOISE_SEED must be a positive integer")
+    seed = int(requested_seed)
 
 if not 1 <= seed <= 2147483647:
     raise RuntimeError("Random seed outside integer range")

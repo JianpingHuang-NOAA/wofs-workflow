@@ -179,8 +179,19 @@ export ENKF_COMOUT="$DA_CYCLE_DIR/ENKF"
 
 export DA_STATE_DIR="$DA_CYCLE_DIR/STATE"
 export ENKF_STATE_INPUT_DIR="$DA_CYCLE_DIR/STATE_INPUT"
+export ENKF_EXPECT_ABI=YES
+obs_selection="$DA_CYCLE_DIR/OBS_INPUT/selected.txt"
+if [[ -n "${DA_OBS_SELECTION_FILE:-}" || -e "$obs_selection" ]]; then
+    [[ -s "$obs_selection" ]] || die "Missing observation selection snapshot"
+    if ! grep -Fxq abig19.nc "$obs_selection"; then
+        export ENKF_EXPECT_ABI=NO
+    fi
+fi
 for ((m=1; m<=NMEM_ENKF; m++)); do
-    [[ -s "$GSI_COMOUT/mem${m}.complete" && -s "$GSI_COMOUT/diag_conv_ges.${ANALYSIS_TIME}.mem${m}" && -s "$GSI_COMOUT/diag_abi_g19_ges.${ANALYSIS_TIME}.mem${m}" ]] || die "GSI member $m incomplete"
+    [[ -s "$GSI_COMOUT/mem${m}.complete" && -s "$GSI_COMOUT/diag_conv_ges.${ANALYSIS_TIME}.mem${m}" ]] || die "GSI member $m incomplete"
+    if [[ "$ENKF_EXPECT_ABI" == YES ]]; then
+        [[ -s "$GSI_COMOUT/diag_abi_g19_ges.${ANALYSIS_TIME}.mem${m}" ]] || die "Missing ABI diagnostic for member $m"
+    fi
 done
 
 #-----------------------------------------------------------------------

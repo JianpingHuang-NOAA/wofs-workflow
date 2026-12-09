@@ -55,15 +55,38 @@ MEAN_FILE="$BACKGROUND_DIR/wrfinput_d01.ensmean"
 
 FIELD_LIST=3
 
+DA_BACKGROUND_MEAN_METHOD="${DA_BACKGROUND_MEAN_METHOD:-FORTRAN}"
+DA_BACKGROUND_MEAN_METHOD="${DA_BACKGROUND_MEAN_METHOD^^}"
+
+case "$DA_BACKGROUND_MEAN_METHOD" in
+    FORTRAN|LEGACY_NCO|NCO_EQUAL_WEIGHT) ;;
+    *)
+        echo "[ERROR] Invalid DA_BACKGROUND_MEAN_METHOD: $DA_BACKGROUND_MEAN_METHOD"
+        exit 1
+        ;;
+esac
+
+export DA_BACKGROUND_MEAN_METHOD
+
 #-----------------------------------------------------------------------
 # 1. Validate required inputs.
 #-----------------------------------------------------------------------
 
 [[ "$ENS_SIZE" =~ ^[1-9][0-9]{0,2}$ ]]
-[[ -x "$AVERAGE_EXE" ]]
 [[ -x "$WOFS_PYTHON" ]]
 
-REQUIRED_TASKS=$((ENS_SIZE + 1))
+case "$DA_BACKGROUND_MEAN_METHOD" in
+    FORTRAN)
+        [[ -x "$AVERAGE_EXE" ]]
+        REQUIRED_TASKS=$((ENS_SIZE + 1))
+        ;;
+    LEGACY_NCO|NCO_EQUAL_WEIGHT)
+        module load nco
+        command -v ncea >/dev/null
+        command -v ncks >/dev/null
+        REQUIRED_TASKS=1
+        ;;
+esac
 
 if [[ "${SLURM_NTASKS:-0}" -lt "$REQUIRED_TASKS" ]]; then
     echo "[ERROR] Submit with --ntasks=$REQUIRED_TASKS"
@@ -93,7 +116,12 @@ echo "=================================================="
 echo "Background directory : $BACKGROUND_DIR"
 echo "Ensemble size        : $ENS_SIZE"
 echo "MPI tasks            : $SLURM_NTASKS"
-echo "Field list           : $FIELD_LIST"
+echo "Averaging method     : $DA_BACKGROUND_MEAN_METHOD"
+echo "Required MPI tasks   : $REQUIRED_TASKS"
+
+if [[ "$DA_BACKGROUND_MEAN_METHOD" == FORTRAN ]]; then
+    echo "Field list           : $FIELD_LIST"
+fi
 echo "Work directory       : $WORK_DIR"
 echo "Output file          : $MEAN_FILE"
 echo "=================================================="
@@ -130,21 +158,87 @@ chmod u+rw "$WORK_DIR/wrfinput_d01.ensmean"
 
 echo "===== Execute ensemble averaging ====="
 
-srun --mpi=pmi2 --ntasks="$REQUIRED_TASKS" --cpus-per-task=1 \
-    "$AVERAGE_EXE" \
-    "$FIELD_LIST" \
-    "$WORK_DIR" \
-    "$WORK_DIR/wrfinput_d01.ensmean" \
-    wrfinput.mem \
-    "$ENS_SIZE" \
-    > stdout_mean 2>&1 || {
+case "$DA_BACKGROUND_MEAN_METHOD" in
 
-        rc=$?
-        tail -50 stdout_mean
-        echo "[ERROR] Ensemble averaging failed: rc=$rc"
-        exit "$rc"
+    FORTRAN)
 
-    }
+        srun --mpi=pmi2 --ntasks="$REQUIRED_TASKS" --cpus-per-task=1 \
+            "$AVERAGE_EXE" \
+            "$FIELD_LIST" \
+            "$WORK_DIR" \
+            "$WORK_DIR/wrfinput_d01.ensmean" \
+            wrfinput.mem \
+            "$ENS_SIZE" \
+            > stdout_mean 2>&1 || {
+
+                rc=$?
+                tail -50 stdout_mean
+                echo "[ERROR] Ensemble averaging failed: rc=$rc"
+                exit "$rc"
+
+            }
+
+        ;;
+
+    LEGACY_NCO|NCO_EQUAL_WEIGHT)
+
+        # Reproduce legacy member naming in the isolated work directory.
+        for mem in $(seq 1 "$ENS_SIZE"); do
+            ln -s "$BACKGROUND_DIR/wrfinput_d01.$mem" \
+                "wrfinput_d01.$mem"
+        done
+
+        # Preserve the legacy lexicographic ordering of inputs.
+        inputs=()
+
+        for file in wrfinput_d01.*; do
+            case "$file" in
+                wrfinput_d01.ensmean)
+                    if [[ "$DA_BACKGROUND_MEAN_METHOD" == LEGACY_NCO ]]; then
+                        inputs+=("$file")
+                    fi
+                    ;;
+                *)
+                    inputs+=("$file")
+                    ;;
+            esac
+        done
+
+        if [[ "$DA_BACKGROUND_MEAN_METHOD" == LEGACY_NCO ]]; then
+            [[ "${#inputs[@]}" -eq $((ENS_SIZE + 1)) ]]
+        else
+            [[ "${#inputs[@]}" -eq "$ENS_SIZE" ]]
+        fi
+
+        {
+            echo "METHOD=$DA_BACKGROUND_MEAN_METHOD"
+            echo "AVERAGING_INPUT_COUNT=${#inputs[@]}"
+            printf 'INPUT=%s\\n' "${inputs[@]}"
+
+            for var in MU REFL_10CM; do
+
+                temp="temp_${var}_mean.nc"
+
+                srun --ntasks=1 --cpus-per-task=1 \
+                    ncea -v "$var" "${inputs[@]}" "$temp"
+
+                srun --ntasks=1 --cpus-per-task=1 \
+                    ncks -A "$temp" wrfinput_d01.ensmean
+
+                rm -f -- "$temp"
+
+                echo "[PASS] Averaged $var"
+
+            done
+
+        } > stdout_mean 2>&1
+
+        ;;
+
+esac
+
+printf '\nDA_BACKGROUND_MEAN_METHOD=%s\nENS_SIZE=%s\n' \
+    "$DA_BACKGROUND_MEAN_METHOD" "$ENS_SIZE" >> stdout_mean
 
 echo "[PASS] Ensemble averaging completed"
 
@@ -154,6 +248,7 @@ echo "[PASS] Ensemble averaging completed"
 
 "$WOFS_PYTHON" - "$BACKGROUND_DIR" "$ENS_SIZE" <<'PY'
 import sys
+import os
 from pathlib import Path
 
 import numpy as np
@@ -162,7 +257,12 @@ from netCDF4 import Dataset
 background = Path(sys.argv[1])
 ens_size = int(sys.argv[2])
 
-names = ("U", "V", "T", "P", "PB", "QVAPOR")
+method = os.environ["DA_BACKGROUND_MEAN_METHOD"]
+
+if method == "FORTRAN":
+    names = ("U", "V", "T", "P", "PB", "QVAPOR")
+else:
+    names = ("MU", "REFL_10CM")
 with Dataset("wrfinput_d01.ensmean") as ds:
     indices = {name: tuple(n // 2 for n in ds.variables[name].shape) for name in names}
     actual = {name: float(ds.variables[name][indices[name]]) for name in names}
@@ -172,11 +272,34 @@ for mem in range(1, ens_size + 1):
     with Dataset(background / f"wrfinput_d01.{mem}") as src:
         for name in names:
             expected[name] += float(src.variables[name][indices[name]])
+denominator = ens_size
+
+if method == "LEGACY_NCO":
+    with Dataset(background / "wrfinput_d01.1") as src:
+        for name in names:
+            expected[name] += float(src.variables[name][indices[name]])
+    denominator += 1
+
 for name in names:
-    expected[name] /= ens_size
+    expected[name] /= denominator
     if not np.isclose(actual[name], expected[name], rtol=2.e-6, atol=1.e-6):
         raise SystemExit(f"[ERROR] {name}: actual={actual[name]}, expected={expected[name]}")
     print(f"[PASS] {name}: actual={actual[name]:.8g}, expected={expected[name]:.8g}")
+
+if method != "FORTRAN":
+    with Dataset(background / "wrfinput_d01.1") as src, \
+         Dataset("wrfinput_d01.ensmean") as dst:
+
+        for name in ("MUB", "XLAT", "XLONG", "ZNU", "P_TOP"):
+            a = src.variables[name][:]
+            b = dst.variables[name][:]
+
+            if not np.array_equal(a, b):
+                raise SystemExit(
+                    f"[ERROR] Localization field changed: {name}"
+                )
+
+            print(f"[PASS] {name}: identical to member 1")
 
 print("[PASS] Ensemble mean NetCDF validation")
 

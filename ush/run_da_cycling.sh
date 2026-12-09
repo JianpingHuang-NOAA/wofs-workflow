@@ -185,13 +185,25 @@ DRY_RUN="${DA_DRY_RUN:-YES}"
 [[ "$DRY_RUN" == YES || "$DRY_RUN" == NO ]] ||
     die "Invalid DA_DRY_RUN"
 
+# Explicit selection is intended for archived cases with staged observations.
+# Validate every requested cycle before submitting any jobs.
+if [[ -n "${DA_OBS_SELECTION_FILE:-}" ]]; then
+    export DA_OBS_SELECTION_FILE="$(realpath -e -- "$DA_OBS_SELECTION_FILE")"
+    parm_export="$("$WOFS_PYTHON" "$READER" "$RUNTIME_CONFIG" --format shell --keys PARMgsi)"
+    eval "$parm_export"
+    for time in "${CYCLES[@]}"; do
+        "$WOFS_PYTHON" "$HOMEwofs/ush/prepare_da_observations.py" \
+            "$DA_OBS_SELECTION_FILE" "$time" "$DA_RADAR_INPUT_DIR" \
+            "$DA_SAT_INPUT_DIR" "$PARMgsi/wofs_gsiparm.anl"
+    done
+fi
+
 # Check development authorization before submitting any jobs.
 
 if [[ "$DRY_RUN" == NO ]]; then
 
     for flag in \
         GSI_SCIENCE_CONFIG_CONFIRMED \
-        GSI_ABI_INPUT_CONFIRMED \
         ENKF_SCIENCE_CONFIG_CONFIRMED
     do
 
@@ -199,6 +211,10 @@ if [[ "$DRY_RUN" == NO ]]; then
             die "Required confirmation: $flag=YES"
 
     done
+
+    if [[ -z "${DA_OBS_SELECTION_FILE:-}" ]]; then
+        [[ "${GSI_ABI_INPUT_CONFIRMED:-NO}" == YES ]] || die "Required confirmation: GSI_ABI_INPUT_CONFIRMED=YES"
+    fi
 
     if (( ${#CYCLES[@]} > 1 )) || [[ "$ADVANCE_LAST" == YES ]]; then
 
@@ -295,7 +311,6 @@ for ((i=0; i<${#CYCLES[@]}; i++)); do
     background="$DA_COM_DIR/$ANALYSIS_TIME/BACKGROUND_INFLATED"
     resource=background_prep_later
     if [[ "$ANALYSIS_TIME" == "$FIRST_CONFIGURED" ]]; then
-        background="$DA_COM_DIR/$ANALYSIS_TIME/BACKGROUND"
         resource=background_prep_first
     fi
     echo "$ANALYSIS_TIME analysis_only=$DA_ANALYSIS_ONLY"

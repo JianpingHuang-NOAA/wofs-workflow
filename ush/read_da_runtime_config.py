@@ -136,6 +136,19 @@ def main():
 
     config = read_config(args.config)
 
+    method = config.get(
+        "DA_BACKGROUND_MEAN_METHOD", "FORTRAN"
+    ).upper()
+
+    if method not in (
+        "FORTRAN", "LEGACY_NCO", "NCO_EQUAL_WEIGHT"
+    ):
+        raise ValueError(
+            f"Invalid DA_BACKGROUND_MEAN_METHOD: {method}"
+        )
+
+    config["DA_BACKGROUND_MEAN_METHOD"] = method
+
     required = (
         "HOMEwofs",
         "region",

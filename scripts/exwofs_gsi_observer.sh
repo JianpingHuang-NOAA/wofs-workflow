@@ -107,6 +107,19 @@ stage_file "$GSI_BACKGROUND" wrf_inout
 # 3. Stage observation files.
 #-----------------------------------------------------------------------
 
+if [[ -s "${GSI_OBS_SELECTION:-/nonexistent}" ]]; then
+    while IFS= read -r name; do
+        case "$name" in
+            dbzobs.nc) link_observation "$GSI_DBZ_INPUT" "$name" ;;
+            vrobs.nc) link_observation "$GSI_VR_INPUT" "$name" ;;
+            cwpobs.nc) link_observation "$GSI_CWP_INPUT" "$name" ;;
+            abig19.nc)
+                [[ "${GSI_ABI_INPUT_CONFIRMED:-NO}" == YES ]] || die "ABI input not confirmed"
+                link_observation "$GSI_ABI_INPUT" "$name" ;;
+            *) die "Invalid selected observation: $name" ;;
+        esac
+    done < "$GSI_OBS_SELECTION"
+else
 link_observation "$GSI_DBZ_INPUT" dbzobs.nc
 
 link_observation "$GSI_VR_INPUT" vrobs.nc
@@ -125,6 +138,7 @@ else
     echo "[WARNING] GOES-19 ABI input not staged."
     echo "[WARNING] ABI reader compatibility remains unconfirmed."
 
+fi
 fi
 
 #-----------------------------------------------------------------------

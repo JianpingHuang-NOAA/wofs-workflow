@@ -176,6 +176,11 @@ additive_noise:
   iseed2: 1
 
 gsi_enkf:
+  # FORTRAN: original parallel averaging.
+  # LEGACY_NCO: reproduce historical 37-input averaging.
+  # NCO_EQUAL_WEIGHT: average exactly ENS_SIZE members.
+  DA_BACKGROUND_MEAN_METHOD: "FORTRAN"
+
   NZ: 51
   NLEVS: 50
   DTinner: 12

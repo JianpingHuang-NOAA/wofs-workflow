@@ -156,6 +156,9 @@ fi
 echo "===== Calculate ensemble-mean innovations ====="
 
 OBSTYPES=(conv abi_g16 abi_g18 abi_g19)
+if [[ "${ENKF_EXPECT_ABI:-YES}" == NO ]]; then
+    OBSTYPES=(conv)
+fi
 
 for OBTYPE in "${OBSTYPES[@]}"; do
 

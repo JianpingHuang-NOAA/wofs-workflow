@@ -139,7 +139,7 @@ def resolve_resources(config, ensemble_size):
 def sbatch_arguments(values, stage):
 
     if stage in ("background_prep_first", "background_prep_later"):
-        stages = (["background_mean", "init_inf"] if stage.endswith("first")
+        stages = (["background_mean", "init_inf", "prior_inf"] if stage.endswith("first")
                   else ["background_mean", "prior_inf", "background_mean", "grid_refl"])
         resources = [dict(arg[2:].split("=", 1) for arg in sbatch_arguments(values, item))
                      for item in stages]
