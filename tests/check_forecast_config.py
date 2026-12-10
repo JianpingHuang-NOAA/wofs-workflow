@@ -1,0 +1,25 @@
+import sys
+import unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"ush"))
+from forecast_config import resolve
+
+class ForecastTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = dict(DA_START_CDATE="202611021500", DA_END_CDATE="202611030300",
+                        cycleinterval="15", FCST_SIZE="36", ENS_SIZE="36", ts="15")
+    def test_hour(self):
+        self.assertEqual(resolve(self.cfg,"202611022300")["WRF_END_TIME"],"202611030500")
+    def test_half_hour(self):
+        self.assertEqual(resolve(self.cfg,"202611022330")["WRF_END_TIME"],"202611030230")
+    def test_last_cycle(self):
+        self.assertEqual(resolve(self.cfg,"202611030300")["WRF_END_TIME"],"202611030900")
+    def test_reject_quarter_hour(self):
+        with self.assertRaises(ValueError):
+            resolve(self.cfg,"202611021515")
+    def test_reject_outside(self):
+        with self.assertRaises(ValueError):
+            resolve(self.cfg,"202611030330")
+
+if __name__=="__main__":
+    unittest.main()

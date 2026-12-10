@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 3 ]] || { echo "Usage: $0 CONFIG INITIALIZATION MEMBER" >&2; exit 1; }
+export HOMEwofs="${HOMEwofs:-$(cd "$(dirname "$0")/.." && pwd)}"
+export WOFS_PYTHON="${WOFS_PYTHON:-$HOMEwofs/python_env/bin/python3}"
+export MEMBER="$3"
+settings=$("$WOFS_PYTHON" "$HOMEwofs/ush/forecast_config.py" "$1" "$2")
+eval "$settings"
+[[ "$MEMBER" =~ ^[1-9][0-9]*$ ]] && (( MEMBER <= FCST_SIZE ))
+export ANALYSIS_DIR="$DA_COM_DIR/$WRF_START_TIME/ENKF"
+export BC_ROOT="$REAL_BC_COM_DIR"
+: "${WRF_ALLOW_ANALYSIS_CANDIDATE:?Explicit development authorization required}"
+[[ "$WRF_ALLOW_ANALYSIS_CANDIDATE" == YES ]]
+"$WOFS_PYTHON" - <<'PY'
+import os,json
+from pathlib import Path
+a=Path(os.environ["ANALYSIS_DIR"])
+r=json.loads((a/"analysis_candidate.json").read_text())
+s=json.loads((a.parent/"STATE/state_complete.json").read_text())
+if r["status"]!="ANALYSIS_CANDIDATE" or r["analysis_time"]!=os.environ["WRF_START_TIME"]:
+    raise ValueError("Invalid analysis receipt")
+if r["region"]!=os.environ["region"] or int(r["ensemble_size"])!=int(os.environ["ENS_SIZE"]):
+    raise ValueError("Analysis ensemble mismatch")
+if s["status"]!="STATE_COMPLETE" or s["analysis_time"]!=r["analysis_time"] or s["inflation_validated"] is not True:
+    raise ValueError("Invalid state receipt")
+PY
+export WRF_MODE=forecast WRF_ADAPTIVE_TIME_STEP_MODE=legacy WRF_FRAMES_PER_OUTFILE=1
+unset WRF_AUXHIST2_INTERVAL
+export WRF_RADT="$radt1" WRF_E_WE=$((NLONS+1)) WRF_E_SN=$((NLATS+1))
+export WRF_EXE="$HOMEwofs/exec/wrf.exe" UPDATE_WRF_BC_EXE="$HOMEwofs/exec/update_wrf_bc.exe"
+export WRF_NTASKS="${SLURM_NTASKS:?Slurm allocation required}"
+export WRF_FORECAST_TEMPLATE_DIR="${WRF_FORECAST_TEMPLATE_DIR:-$HOMEwofs/parm/wrf/namelists.WOFS.fcst}"
+export WRF_FORECAST_VARS="${WRF_FORECAST_VARS:-$HOMEwofs/parm/wrf/forecast_vars_d01.txt}"
+: "${WRF_FORECAST_BC_NML:?Set to verified legacy forecast input.nml}"
+export WRF_FORECAST_BC_NML
+printf -v mem '%02d' "$MEMBER"
+export FORECAST_OUT="$FCST_COM_DIR/$WRF_START_TIME"
+[[ ! -e "$FORECAST_OUT/mem$mem" ]]
+root="$DATAROOT/wrf_forecast/$CDATE/$region/$WRF_START_TIME/mem$mem"
+mkdir -p "$root"
+export DATA="$(mktemp -d "$root/job.XXXXXXXX")"
+export KEEPDATA="${KEEPDATA:-YES}"
+[[ "$KEEPDATA" == YES || "$KEEPDATA" == NO ]]
+echo "DATA=$DATA"
+"$HOMEwofs/scripts/exwofs_wrf_forecast.sh"
+if [[ "$KEEPDATA" == NO ]]; then
+    [[ "$DATA" == "$root"/job.* ]]
+    rm -rf -- "$DATA"
+fi
+echo JWOFS_WRF_FORECAST_SUCCESS
