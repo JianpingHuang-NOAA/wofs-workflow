@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
+from da_resource_config import resolve_resources
 
 
 def fail(message):
@@ -152,6 +153,37 @@ def main():
 
             values[name] = str(value)
 
+    # Validate the background ensemble averaging method.
+    method = values.get(
+        "DA_BACKGROUND_MEAN_METHOD", "FORTRAN"
+    ).upper()
+
+    if method not in (
+        "FORTRAN", "LEGACY_NCO", "NCO_EQUAL_WEIGHT"
+    ):
+        fail(f"Invalid DA_BACKGROUND_MEAN_METHOD: {method}")
+
+    values["DA_BACKGROUND_MEAN_METHOD"] = method
+
+    # CENTRAL_DA_RESOURCES_V1
+    resource_values = resolve_resources(
+        cfg["da_resources"], int(values["ENS_SIZE"])
+    )
+
+    for key, value in resource_values.items():
+        if key in values:
+            fail(f"Duplicate resource variable: {key}")
+        values[key] = value
+
+    # Derive the legacy satellite identifier from the
+    # common satellite observation configuration.
+    goes_id = cfg["obs_satellite"]["goes_id"]
+
+    if type(goes_id) is not int or not 10 <= goes_id <= 99:
+        fail("Invalid obs_satellite.goes_id")
+
+    values["GOESV"] = str(goes_id)
+
     # Validate essential scientific relationships.
     if values["ENS_SIZE"] != values["NANALS"]:
         fail("ENS_SIZE and NANALS must agree")
@@ -164,6 +196,18 @@ def main():
 
     if int(values["grdpts_ns"]) - 1 != int(values["NLATS"]):
         fail("Inconsistent north-south dimensions")
+
+    if int(values["NZ"]) - 1 != int(values["NLEVS"]):
+        fail("Inconsistent vertical dimensions")
+
+    if int(values["ENS_SIZE"]) <= 0:
+        fail("Invalid ensemble size")
+
+    if not 1 <= int(values["HRRRE_BCS"]) <= int(values["ENS_SIZE"]):
+        fail("Invalid boundary ensemble size")
+
+    if values["PRIOR_INF"] not in ("0", "1"):
+        fail("Invalid PRIOR_INF")
 
     # Resolve persistent domain-specific COM directories.
     pattern = re.compile(
@@ -190,7 +234,17 @@ def main():
         if name in values:
             fail(f"Duplicate directory variable: {name}")
 
+        if name == "DA_OBS_COMROOT":
+
+            value = os.environ.get(
+                "DA_OBS_COMROOT"
+            ) or value
+
         values[name] = expand(value)
+
+        if name == "DA_OBS_COMROOT":
+            if not Path(values[name]).is_absolute():
+                fail("DA_OBS_COMROOT must be absolute")
 
     # Standard repository resource directories.
     home = Path(values["HOMEwofs"])
@@ -219,6 +273,50 @@ def main():
             Path(values["DOMAIN_RUN_LOG_DIR"]) / filename
         )
 
+    # GSI/EnKF runtime resources.
+    # Preserve FIXwofs as the general workflow FIX root.
+    gsi_resources = {
+        "FIXgsi": str(home / "fix" / "GSI"),
+        "FIXcrtm": str(
+            home / "fix" / "CRTM" / "crtm_coeffs_2.2.3"
+        ),
+        "PARMgsi": str(home / "parm" / "gsi_enkf"),
+        "GSI_EXE": str(home / "exec" / "wofs_gsi"),
+        "ENKF_EXE": str(home / "exec" / "wofs_enkf"),
+        "INNOV_MEAN_CONV_EXE": str(
+            home / "exec" / "innov_mean_conv.exe"
+        ),
+        "INNOV_MEAN_RADIANCE_EXE": str(
+            home / "exec" / "innov_mean_radiance.exe"
+        ),
+        "INIT_INF_EXE": str(home / "exec" / "init_inf"),
+        "PRIOR_INF_EXE": str(home / "exec" / "prior_inf"),
+    }
+
+    for name, value in gsi_resources.items():
+        if name in values:
+            fail(f"Duplicate GSI resource variable: {name}")
+        values[name] = value
+
+    # Resolve GSI FIX filenames into absolute paths.
+    for name, filename in cfg["gsi_fix_files"].items():
+
+        if name in values:
+            fail(f"Duplicate GSI FIX variable: {name}")
+
+        if not isinstance(filename, str):
+            fail(f"Invalid GSI FIX filename: {filename}")
+
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", filename):
+            fail(f"Invalid GSI FIX filename: {filename}")
+
+        if filename in (".", ".."):
+            fail(f"Invalid GSI FIX filename: {filename}")
+
+        values[name] = str(
+            Path(values["FIXgsi"]) / filename
+        )
+
     # Generate Bash-compatible configuration.
     lines = [
         "#!/bin/bash",
@@ -243,15 +341,6 @@ def main():
             fail(f"Unsafe Bash value: {name}={value}")
 
         lines.append(f"export {name}='{value}'")
-
-    # Resource paths will be resolved in Phase D.
-    lines.extend([
-        "",
-        "# GSI fix filenames: resource root pending.",
-    ])
-
-    for name, filename in cfg["gsi_fix_files"].items():
-        lines.append(f"# {name}: {filename}")
 
     # Write into temporary DATA without exporting DATA
     # or WORK_ROOT into the persistent domain configuration.

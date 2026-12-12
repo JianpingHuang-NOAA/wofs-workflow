@@ -1,0 +1,21 @@
+#!/bin/bash
+#
+# WoFS GSI/EnKF build versions
+# NOAA Ursa - Intel OneAPI
+#
+
+export machine="ursa"
+export compiler="intel"
+export component="gsi"
+
+export compiler_version="2023.2.0"
+export mpi_version="2021.13.1"
+export cmake_version="3.30.2"
+
+export netcdf_c_version="4.9.2"
+export netcdf_fortran_version="4.6.1"
+export hdf5_version="1.14.3"
+export pnetcdf_version="1.12.3"
+
+export libtirpc_version="1.3.3"
+export mkl_version="2024.2.1"

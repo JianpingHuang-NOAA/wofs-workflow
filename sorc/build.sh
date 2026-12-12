@@ -75,7 +75,10 @@ case "${1:---all}" in
         for exe in \
             wrf.exe real.exe ndown.exe tc.exe \
             geogrid.exe ungrib.exe metgrid.exe \
-            upp.x average_netcdf_files_parallel.x
+            upp.x average_netcdf_files_parallel.x \
+            wofs_gsi wofs_enkf init_inf prior_inf \
+            innov_mean_conv.exe innov_mean_radiance.exe \
+            update_wrf_bc.exe grid_refl_obs_gsi.exe add_pert_where_high_refl.exe
         do
             if [[ -s "$EXECwofs/$exe" && -x "$EXECwofs/$exe" ]]; then
                 ls -lh "$EXECwofs/$exe"
@@ -132,6 +135,13 @@ export WRF_BUILD_DIR="$WRF_BUILD"
 export WPS_BUILD_DIR="$BUILD_ROOT/WPS"
 
 export UTILS_EXEC_DIR="$BUILD_ROOT/utils_exec"
+
+export GSI_BUILD_DIR="$BUILD_ROOT/GSI"
+export GSI_EXEC_DIR="$BUILD_ROOT/gsi_exec"
+export WRF_BC_BUILD_DIR="$BUILD_ROOT/WRF_BC"
+export WRF_BC_EXEC_DIR="$BUILD_ROOT/wrf_bc_exec"
+export DART_BUILD_DIR="$BUILD_ROOT/DART_UTILS"
+export DART_EXEC_DIR="$BUILD_ROOT/dart_exec"
 
 mkdir -p "$BUILD_ROOT/logs"
 mkdir -p "$UTILS_EXEC_DIR"
@@ -212,6 +222,23 @@ WPS_JOB="$(
 echo "WPS_JOB=$WPS_JOB" | tee -a "$BUILD_ROOT/jobs.txt"
 
 # ============================================================
+# Submit GSI/EnKF compilation after WRF
+# ============================================================
+
+GSI_JOB="$(
+    export WOFS_WRF_DIR="$WRF_BUILD_DIR"
+    export WOFS_GSI_BUILD_DIR="$GSI_BUILD_DIR"
+    export EXECwofs="$GSI_EXEC_DIR"
+    submit_job \
+        --dependency="afterok:$WRF_JOB" \
+        --output="$BUILD_ROOT/logs/gsi_%j.out" \
+        --error="$BUILD_ROOT/logs/gsi_%j.err" \
+        "$HOMEwofs/sorc/build_gsi.sh"
+)"
+
+echo "GSI_JOB=$GSI_JOB" | tee -a "$BUILD_ROOT/jobs.txt"
+
+# ============================================================
 # 8. Submit UPP compilation
 # ============================================================
 
@@ -288,6 +315,34 @@ UTILS_JOB="$(
 
 echo "UTILS_JOB=$UTILS_JOB" | tee -a "$BUILD_ROOT/jobs.txt"
 
+# Build WRF_BC independently into private staging.
+WRF_BC_JOB="$(
+    export EXECwofs="$WRF_BC_EXEC_DIR"
+    export WOFS_WRF_BC_BUILD_DIR="$WRF_BC_BUILD_DIR"
+    submit_job \
+        --job-name=wofs_build_wrf_bc \
+        --partition=u1-compute --nodes=1 --ntasks=1 \
+        --cpus-per-task=1 --mem=8G --time=00:15:00 \
+        --output="$BUILD_ROOT/logs/wrf_bc_%j.out" \
+        --error="$BUILD_ROOT/logs/wrf_bc_%j.err" \
+        "$HOMEwofs/sorc/build_wrf_bc.sh"
+)"
+echo "WRF_BC_JOB=$WRF_BC_JOB" | tee -a "$BUILD_ROOT/jobs.txt"
+
+# Build DART independently into private staging.
+DART_JOB="$(
+    export EXECwofs="$DART_EXEC_DIR"
+    export WOFS_DART_BUILD_DIR="$DART_BUILD_DIR"
+    submit_job \
+        --job-name=wofs_build_dart_utils \
+        --partition=u1-compute --nodes=1 --ntasks=1 \
+        --cpus-per-task=1 --mem=8G --time=00:15:00 \
+        --output="$BUILD_ROOT/logs/dart_%j.out" \
+        --error="$BUILD_ROOT/logs/dart_%j.err" \
+        "$HOMEwofs/sorc/build_dart_utils.sh"
+)"
+echo "DART_JOB=$DART_JOB" | tee -a "$BUILD_ROOT/jobs.txt"
+
 # ============================================================
 # 10. Prepare final installation job
 # ============================================================
@@ -328,6 +383,35 @@ install -m 755 \
     "$UTILS_EXEC_DIR/average_netcdf_files_parallel.x" \
     "$STAGED_EXEC/average_netcdf_files_parallel.x"
 
+# Stage GSI/EnKF executables.
+
+[[ -f "$GSI_BUILD_DIR/BUILD_SUCCESS" ]]
+
+for exe in \
+    wofs_gsi wofs_enkf init_inf prior_inf \
+    innov_mean_conv.exe innov_mean_radiance.exe
+do
+    [[ -s "$GSI_EXEC_DIR/$exe" ]]
+    [[ -x "$GSI_EXEC_DIR/$exe" ]]
+    [[ ! -L "$GSI_EXEC_DIR/$exe" ]]
+
+    install -m 755 \
+        "$GSI_EXEC_DIR/$exe" \
+        "$STAGED_EXEC/$exe"
+done
+
+# Stage WRF boundary and DART utilities only after successful builds.
+[[ -f "$WRF_BC_BUILD_DIR/BUILD_SUCCESS" ]]
+[[ -f "$DART_BUILD_DIR/BUILD_SUCCESS" ]]
+for exe in update_wrf_bc.exe grid_refl_obs_gsi.exe add_pert_where_high_refl.exe; do
+    case "$exe" in
+        update_wrf_bc.exe) src="$WRF_BC_EXEC_DIR/$exe" ;;
+        *) src="$DART_EXEC_DIR/$exe" ;;
+    esac
+    [[ -s "$src" && -x "$src" && ! -L "$src" ]]
+    install -m 755 "$src" "$STAGED_EXEC/$exe"
+done
+
 EXES=(
     wrf.exe
     real.exe
@@ -338,6 +422,15 @@ EXES=(
     metgrid.exe
     upp.x
     average_netcdf_files_parallel.x
+    wofs_gsi
+    wofs_enkf
+    init_inf
+    prior_inf
+    innov_mean_conv.exe
+    innov_mean_radiance.exe
+    update_wrf_bc.exe
+    grid_refl_obs_gsi.exe
+    add_pert_where_high_refl.exe
 )
 
 # Validate every executable before changing exec/.
@@ -426,7 +519,7 @@ chmod +x "$BUILD_ROOT/install_all.sh"
 
 INSTALL_JOB="$(
     submit_job \
-        --dependency="afterok:${WPS_JOB}:${UPP_JOB}:${UTILS_JOB}" \
+        --dependency="afterok:${WPS_JOB}:${UPP_JOB}:${UTILS_JOB}:${GSI_JOB}:${WRF_BC_JOB}:${DART_JOB}" \
         --output="$BUILD_ROOT/logs/install_%j.out" \
         --error="$BUILD_ROOT/logs/install_%j.err" \
         "$BUILD_ROOT/install_all.sh"
@@ -453,7 +546,7 @@ echo "Build root: $BUILD_ROOT"
 
 echo
 echo "Monitor with:"
-echo "squeue -j $WRF_JOB,$WPS_JOB,$UPP_JOB,$UTILS_JOB,$INSTALL_JOB"
+echo "squeue -j $WRF_JOB,$WPS_JOB,$UPP_JOB,$UTILS_JOB,$GSI_JOB,$WRF_BC_JOB,$DART_JOB,$INSTALL_JOB"
 
 echo
 echo "Build submission completed."

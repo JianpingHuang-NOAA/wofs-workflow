@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+# CENTRAL_DA_RUNTIME_CONSUMERS_V1
+[[ $# == 2 ]] || { echo "Usage: $0 RUNTIME_CONFIG ANALYSIS_TIME" >&2; exit 1; }
+export HOMEwofs="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+export WOFS_PYTHON="${WOFS_PYTHON:-$HOMEwofs/python_env/bin/python3}"
+export RUNTIME_CONFIG="$(realpath -e "$1")" ANALYSIS_TIME="$2"
+expected_home="$HOMEwofs"
+exports="$("$WOFS_PYTHON" "$HOMEwofs/ush/read_da_runtime_config.py" "$RUNTIME_CONFIG" --format shell --keys HOMEwofs DATAROOT CDATE region DA_COM_DIR ENS_SIZE)"
+eval "$exports"
+[[ "$HOMEwofs" == "$expected_home" && "$DATAROOT" == /* && "$DA_COM_DIR" == /* && "$region" =~ ^[A-Za-z0-9_-]+$ && "$CDATE" =~ ^[0-9]{10}$ && "$ANALYSIS_TIME" =~ ^[0-9]{12}$ ]]
+# NCO-style DATA retention; accept the legacy alias when KEEPDATA is unset.
+export KEEPDATA="${KEEPDATA:-${data_keep:-NO}}"
+export KEEPDATA="${KEEPDATA^^}"
+case "$KEEPDATA" in
+    YES|NO) ;;
+    *) echo "[ERROR] KEEPDATA must be YES or NO" >&2; exit 1 ;;
+esac
+work_root="$DATAROOT/background_prep/$CDATE/$region/$ANALYSIS_TIME"
+mkdir -p "$work_root"
+export DATA="$(mktemp -d "$work_root/job.XXXXXXXX")"
+echo "DATA           = $DATA"
+echo "KEEPDATA       = $KEEPDATA"
+cd "$DATA"
+"$HOMEwofs/scripts/exwofs_background_prep.sh" "$RUNTIME_CONFIG" "$ANALYSIS_TIME"
+# Remove DATA only after successful COM publication.
+if [[ "$KEEPDATA" == NO ]]; then
+    data_root="$(realpath -e -- "$DATAROOT")"
+    data_work="$(realpath -e -- "$DATA")"
+    [[ "$data_work" == "$data_root/"* && "$(basename "$data_work")" == job.* ]] || {
+        echo "[ERROR] Unsafe DATA cleanup path: $data_work" >&2
+        exit 1
+    }
+    cd "$(dirname "$data_work")"
+    rm -rf -- "$data_work"
+else
+    echo "[INFO] DATA retained: $DATA"
+fi
+echo JWOFS_BACKGROUND_PREP_SUCCESS

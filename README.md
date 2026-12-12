@@ -53,7 +53,55 @@ Under development. Not operationally validated.
 
 Initial implementation focuses on IC_PREP and BC_PREP.
 
-WPS has passed compilation testing on Ursa, but runtime
-and numerical validation are pending.
+WPS has passed compilation and selected runtime tests on Ursa.
+Comprehensive numerical validation remains pending.
 
-GSI/EnKF, FCST, POST, and PLOT testing is pending.
+GSI/EnKF and WRF cycling have been integrated, and the
+three-cycle CSP development acceptance has been completed.
+FCST, POST, and PLOT integration and testing remain pending.
+
+## GSI/EnKF DA Cycling
+
+The GSI/EnKF data assimilation and WRF cycling workflow
+has been integrated into the WoFS v1.0 NCO-style workflow.
+
+The implementation includes:
+
+- Centralized DOMAIN_SETUP runtime configuration.
+- Centralized computational resource configuration.
+- Ensemble background preparation and adaptive inflation.
+- GSI observation processing and EnKF analysis.
+- Radar reflectivity gridding.
+- WRF boundary updates and additive noise.
+- Short WRF cycling integrations.
+- Four NCO-style stages under `workflow/shell/gsi-enkf/`.
+- Common observation preparation and configurable `KEEPDATA=YES/NO`.
+- Direct Slurm dependencies via optional `ush/run_da_cycling.sh`.
+
+### Development validation
+
+| Parameter | Value |
+|---|---|
+| Platform | NOAA Ursa |
+| Reference case | 2026110215 |
+| Domain | CSP |
+| Ensemble members | 36 |
+| DA interval | 15 minutes |
+| Analysis cycles | 1500, 1515, 1530 UTC |
+| EnKF MPI tasks | 36 |
+| WRF cycling MPI tasks/member | 128 |
+
+The three-cycle CSP development acceptance was completed
+before the final centralized resource integration.
+
+Subsequent resource integration was reviewed through
+source-level and static validation.
+
+The four-step refactoring requires a new integrated Ursa acceptance and performance comparison. The implementation remains under development and is not operationally validated.
+
+### Documentation and reviewer instructions
+
+See [GSI/EnKF DA Cycling](docs/gsi_enkf_da_cycling.md)
+for build instructions, FIX provisioning, configuration,
+computational resources, retrospective input requirements,
+workflow execution, and acceptance criteria.
