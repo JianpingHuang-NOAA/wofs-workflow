@@ -90,6 +90,15 @@ WRF_TEMPLATE="$WRF_FIX/namelist.input.member${MEMBER}"
 
 DART_TEMPLATE="$HOMEwofs/parm/wrf_bc/input.nml.conv1"
 
+if [[ "$WRF_MODE" == forecast ]]; then
+    : "${WRF_FORECAST_TEMPLATE_DIR:?Forecast templates required}"
+    : "${WRF_FORECAST_VARS:?Forecast variable list required}"
+    : "${WRF_FORECAST_BC_NML:?Forecast boundary namelist required}"
+    WRF_TEMPLATE="$WRF_FORECAST_TEMPLATE_DIR/namelist.input.member${MEMBER}"
+    DART_TEMPLATE="$WRF_FORECAST_BC_NML"
+    [[ -s "$WRF_FORECAST_VARS" ]] || die "Missing forecast variable list"
+fi
+
 NAMELIST_GENERATOR="$HOMEwofs/ush/prepare_wrf_namelist.py"
 
 # Validate runtime inputs.
@@ -183,6 +192,9 @@ shopt -u nullglob
 # Preserve original DART boundary update configuration.
 
 cp -L -- "$DART_TEMPLATE" input.nml
+if [[ "$WRF_MODE" == forecast ]]; then
+    cp -L -- "$WRF_FORECAST_VARS" forecast_vars_d01.txt
+fi
 
 # Generate mode-specific WRF namelist.
 

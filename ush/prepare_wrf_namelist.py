@@ -204,8 +204,7 @@ def main():
     run_hours, run_minutes = divmod(remaining, 60)
 
     cycling_flag = (
-        ".true." if args.mode == "cycling"
-        else ".false."
+        ".true."  # Historical WoFS forecast also uses cycling mode.
     )
 
     text = args.template.read_text()
@@ -255,6 +254,15 @@ def main():
         "radt": args.radt,
     }
 
+    if args.mode == "forecast":
+        # Preserve the legacy run_minutes representation and two-domain arrays.
+        updates.update(run_days=0, run_hours=0, run_minutes=interval,
+                       e_we=f"{args.e_we}, 1", e_sn=f"{args.e_sn}, 1")
+        for name in ("start_year", "start_month", "start_day", "start_hour",
+                     "start_minute", "start_second", "end_year", "end_month",
+                     "end_day", "end_hour", "end_minute", "end_second",
+                     "frames_per_outfile"):
+            updates[name] = f"2*{updates[name]}"
     for name, value in updates.items():
         text = replace_parameter(text, name, value)
 
@@ -266,6 +274,10 @@ def main():
         "diag_print": 0,
     }
 
+    if args.mode == "forecast":
+        optional_updates.update(fine_input_stream="2*0", reset_interval1=5,
+                                prec_acc_dt=5, ishallow=0,
+                                i_parent_start="1, 1", j_parent_start="1, 1")
     if args.auxhist2_interval is not None:
         optional_updates["auxhist2_interval"] = (
             args.auxhist2_interval
