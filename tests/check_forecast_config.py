@@ -2,12 +2,42 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"ush"))
-from forecast_config import resolve
+from forecast_config import resolve, scheduled_cycles
 
 class ForecastTest(unittest.TestCase):
     def setUp(self):
         self.cfg = dict(DA_START_CDATE="202611021500", DA_END_CDATE="202611030300",
                         cycleinterval="15", FCST_SIZE="36", ENS_SIZE="36", ts="15")
+    def test_production_schedule(self):
+        cycles = scheduled_cycles(self.cfg)
+
+        self.assertEqual(len(cycles), 21)
+        self.assertEqual(cycles[0], "202611021700")
+        self.assertEqual(cycles[-1], "202611030300")
+
+        self.assertEqual(
+            sum(c.endswith("00") for c in cycles), 11
+        )
+
+        self.assertEqual(
+            sum(c.endswith("30") for c in cycles), 10
+        )
+
+    def test_spinup_override(self):
+        with self.assertRaises(ValueError):
+            resolve(self.cfg, "202611021530")
+
+        result = resolve(
+            self.cfg,
+            "202611021530",
+            development=True
+        )
+
+        self.assertEqual(
+            result["WRF_END_TIME"],
+            "202611021830"
+        )
+
     def test_hour(self):
         self.assertEqual(resolve(self.cfg,"202611022300")["WRF_END_TIME"],"202611030500")
     def test_half_hour(self):

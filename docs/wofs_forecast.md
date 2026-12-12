@@ -2,7 +2,18 @@
 
 Derived from NSSL RUN_FCST00_RLT.csh and RUN_FCST30_RLT.csh.
 One Slurm array per explicitly selected initialization; schedule is independent
-of the shorter DA integration interval. Only :00 and :30 DA cycles are accepted.
+of the shorter DA integration interval. Only :00 and :30 DA cycles after FCST_SPINUP_MINUTES
+(default 120 minutes) are accepted.
+
+For the 15Z WoFS initialization, the production forecast
+window is 1700 UTC through 0300 UTC the following day.
+
+List the forecast initialization times, end times and
+durations with:
+
+```bash
+python ush/forecast_config.py "$CFG" --schedule
+```
 The controller does not wait for future DA cycles: submit after the EnKF analysis
 and state receipts exist. Failed members can be resubmitted using a subset array.
 Successful members are not overwritten.
@@ -33,7 +44,7 @@ export WRF_ALLOW_ANALYSIS_CANDIDATE=YES KEEPDATA=YES
 export WRF_FORECAST_TEMPLATE_DIR=/path/to/namelists.WOFS.fcst
 export WRF_FORECAST_VARS=/path/to/forecast_vars_d01.txt
 export WRF_FORECAST_BC_NML=/path/to/input.nml
-bash ush/run_wofs_forecast.sh "$CFG" 202611021530 1
+WRF_FORECAST_DEVELOPMENT=YES bash ush/run_wofs_forecast.sh "$CFG" 202611021530 1
 ```
 
 15:30 is a controlled smoke-test initialization, not an archived forecast start
