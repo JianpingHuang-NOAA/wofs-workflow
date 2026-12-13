@@ -1,0 +1,31 @@
+# WPS names. [D,B] uses wgrib2 convention, step = 10^D * 2^B.
+# Integer entries request adaptive precision in bits for each field/level.
+# Trial only. Keep categorical masks and constant messages unchanged.
+hybrid:
+  HGT: [0, -5]
+  TT: [0, -4]
+  UU: [0, -4]
+  VV: [0, -4]
+  PRESSURE: [0, -3]
+  SPECHUMD: 15
+  QC: 14
+  QR: 14
+  QI: 14
+  QS: 14
+  QG: 14
+  QNC: 14
+  QNI: 14
+  QNR: 14
+other:
+  PSFC: [0, -3]
+  SOILHGT: [0, -5]
+  TT: [0, -4]
+  SPECHUMD: 15
+  RH: [-1, 0]
+  LANDSEA: keep
+  SEAICE: keep
+  SKINTEMP: [0, -4]
+  CANWAT: 14
+  SNOW: 14
+  SOILT: [-2, 0]
+  SOILM: [-3, 0]

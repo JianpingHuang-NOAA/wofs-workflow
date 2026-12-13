@@ -1,0 +1,30 @@
+#!/bin/bash
+# One prepared member per scheduler task. No scheduler directives here.
+set -euo pipefail
+umask 027
+: "${HOMEwofs:?}" "${CDATE:?}" "${DATAROOT:?}" "${COMOUT:?}" "${RRFS_ROOT:?}"
+export NET=${NET:-wofs} RUN=${RUN:-wofs} envir=${envir:-test}
+export USHWOfS=$HOMEwofs/ush PARMWOfS=$HOMEwofs/parm SCRIPTWOfS=$HOMEwofs/scripts
+export PDY=${CDATE:0:8} cyc=${CDATE:8:2} INIT_TIME=${CDATE:0:8}14 FCST_TIME=01
+export MEMBER=${MEMBER:-${SLURM_ARRAY_TASK_ID:?Provide MEMBER}}
+export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+"$WOFS_PYTHON" "$USHWOfS/rrfs_ic/preflight.py" "$MEMBER"
+printf -v MEM 'm%03d' "$((10#$MEMBER))"
+export MEM
+export COMINrrfs=$RRFS_ROOT/enkfrrfs.$PDY/14
+export VALID=${PDY:0:4}-${PDY:4:2}-${PDY:6:2}_$cyc
+mkdir -p "$DATAROOT/work/$CDATE" "$COMOUT"
+exec 9>"$COMOUT/.$MEM.lock"
+flock -n 9 || { echo "Already running $MEM"; exit 75; }
+[[ ! -e $COMOUT/$MEM && ! -L $COMOUT/$MEM ]] || { echo "Destination exists: $COMOUT/$MEM"; exit 1; }
+DATA=$(mktemp -d "$DATAROOT/work/$CDATE/$MEM.XXXXXXXX")
+export DATA
+echo "IC_PREP_RRFS CDATE=$CDATE INIT=$INIT_TIME F01 $MEM DATA=$DATA COMOUT=$COMOUT"
+cd "$DATA"
+bash "$SCRIPTWOfS/jwofs/exwofs_ic_prep_rrfs.sh"
+[[ -s $COMOUT/$MEM/IC_PREP_RRFS_SUCCESS ]]
+if [[ ${KEEPDATA:-NO} == NO ]]; then
+    cd "$HOMEwofs"
+    rm -rf -- "$DATA"
+fi
+echo "IC_PREP_RRFS_PASS $COMOUT/$MEM"
