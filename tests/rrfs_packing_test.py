@@ -7,6 +7,7 @@ home=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(home/'ush/rrfs_ic'))
 import packing as p
 rules=p.schema(home/'parm/wps/tables/Vtable.WoFS.ICs')
+assert len(p.schema(home/'parm/wps/tables/Vtable.WoFS.ICs',940))==940
 assert len(rules)==938 and sum(key[3]==105 for key in rules)==910
 assert p.scale(14,np.ones(10)) is None
 assert p.scale('keep',np.arange(5)) is None

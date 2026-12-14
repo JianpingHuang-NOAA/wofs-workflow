@@ -49,7 +49,7 @@ def assemble(folder, member):
                             part.update(block)
                             total.update(block)
                         n += 1
-                if n not in ((210,214) if suffix=="A" else (expected,)) or part.hexdigest() != manifest[key]:
+                if n not in ((210,212,214) if suffix=="A" else (expected,)) or part.hexdigest() != manifest[key]:
                     raise ValueError(f"Check count or checksum for {key}, got {n}")
                 count += n
         sha = total.hexdigest()

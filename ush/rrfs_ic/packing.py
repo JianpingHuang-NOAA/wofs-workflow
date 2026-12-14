@@ -11,7 +11,7 @@ PARTS = ['GRIBFILE.AA'+c for c in 'ABCDE']
 KEYS = 'discipline parameterCategory parameterNumber typeOfFirstFixedSurface scaleFactorOfFirstFixedSurface scaledValueOfFirstFixedSurface'.split()
 
 
-def schema(vtable):
+def schema(vtable, mode=938):
     cfg=yaml.safe_load(CONFIG.read_text())
     result={}
     for line in vtable.read_text().splitlines():
@@ -20,7 +20,7 @@ def schema(vtable):
             continue
         d,c,n,k=map(int,a[7:11])
         name=a[4]
-        if (name,k) in {('UU',103),('VV',103),('PMSL',101),('SNOWH',1)}:
+        if (name,k) in {('PMSL',101),('SNOWH',1)} or (mode==938 and (name,k) in {('UU',103),('VV',103)}):
             continue
         if k==106:
             name=name[:5]
@@ -30,8 +30,8 @@ def schema(vtable):
             if key in result:
                 raise ValueError(key)
             result[key]=(name,rule)
-    if len(result)!=938:
-        raise ValueError('Expected 938 unique Vtable entries')
+    if mode not in (938,940) or len(result)!=mode:
+        raise ValueError('Unexpected Vtable entry count')
     return result
 
 
@@ -107,13 +107,14 @@ def error_stats(x,y,db):
 def repack(src,dst,vtable,cycle):
     if not shutil.which('wgrib2'):
         raise RuntimeError('Load wgrib2 first')
-    remaining=schema(vtable)
+    mode=int(os.getenv("RRFS_RECORDS","938"))
+    remaining=schema(vtable,mode)
     dst.mkdir()
     before=after=zeroed=0
     with tempfile.TemporaryDirectory() as wd, (dst/'errors.csv').open('x') as report:
         writer=csv.writer(report)
         writer.writerow('part field type level D B input_bytes output_bytes template step max_abs rmse bias positive positive_to_zero'.split())
-        for part,expected in zip(PARTS,[210,182,182,182,182]):
+        for part,expected in zip(PARTS,[210+mode-938,182,182,182,182]):
             count=0
             with (src/part).open('rb') as inp,(dst/part).open('xb') as out:
                 for raw in messages(inp):
@@ -140,7 +141,7 @@ def repack(src,dst,vtable,cycle):
             report.flush()
             print(part,count,flush=True)
     if remaining: raise ValueError('Incomplete inventory')
-    print(f'PACKING_CHECK_PASS records=938 original={before} packed={after} reduction={100*(1-after/before):.2f}% below_2GiB={after<2**31} positive_to_zero={zeroed}')
+    print(f'PACKING_CHECK_PASS records={mode} original={before} packed={after} reduction={100*(1-after/before):.2f}% below_2GiB={after<2**31} positive_to_zero={zeroed}')
 
 
 def trial(member,out,cycle):

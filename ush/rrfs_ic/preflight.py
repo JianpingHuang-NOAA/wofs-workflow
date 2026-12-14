@@ -8,7 +8,7 @@ import yaml
 import scipy.spatial
 import netCDF4
 import eccodes
-from surface942 import profile, wind_path
+from surface942 import profile, wind_path, f10m_path
 
 
 def main():
@@ -39,6 +39,8 @@ def main():
         if not arg.isdecimal() or not 1 <= int(arg) <= 30:
             raise ValueError(arg)
         member = f"m{int(arg):03d}"
+        if mode == 940 and not f10m_path(case,member).is_file():
+            raise FileNotFoundError(f10m_path(case,member))
         if mode == 942 and os.getenv("RRFS_WIND_ROOT"):
             path = wind_path(day+"14", member)
             if not path.is_file():

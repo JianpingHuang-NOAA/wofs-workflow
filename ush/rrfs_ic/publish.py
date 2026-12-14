@@ -30,6 +30,10 @@ def main():
             shutil.copyfile("packing_errors.csv",stage/"packing_errors.csv")
             shutil.copyfile(Path(env["HOMEwofs"])/"parm/ic_prep_rrfs/grib2_packing.yaml",stage/"grib2_packing.yaml")
         assemble(stage, int(dest.name[1:]))
+        if env.get("RRFS_RECORDS") == "940":
+            (stage/"SURFACE_TRIAL.txt").write_text(
+                f"940 records. Experimental {env['RRFS_WIND_SOURCE']} winds; earth-relative assumption unverified.\n"
+                f"F10M: {env['RRFS_F10M_ROOT']}/{env['MEM']}/f10m.nc\n")
         if env.get("RRFS_RECORDS") == "942":
             (stage/"SURFACE_TRIAL.txt").write_text(
                 "942 records. Experimental PRMSL, isothermal 2 m virtual temperature.\n"

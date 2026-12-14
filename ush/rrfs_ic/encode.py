@@ -5,7 +5,7 @@ import argparse,sys,os,tempfile
 from pathlib import Path
 import numpy as np
 from restart import Restart
-from surface942 import profile, fields
+from surface942 import profile, fields, f10m_winds
 
 def table(path):
     out={}
@@ -75,6 +75,11 @@ def write(r,args,streams):
             emit('LANDSEA',1,(rd('slmsk')==1).astype(float))
             for a,b in [('SKINTEMP','tsfc'),('CANWAT','canopy'),('SNOW','sheleg'),('SEAICE','fice')]:
                 emit(a,1,rd(b))
+            if mode == 940:
+                u,v=f10m_winds(r)
+                emit('UU',103,u)
+                emit('VV',103,v)
+                del u,v
             if mode == 942:
                 slp,snow,u,v=fields(r,p,z)
                 emit('PMSL',101,slp)
@@ -153,8 +158,8 @@ def main():
                 write(r,args,[stack.enter_context(path.open('w+b')) for path in paths])
             mode=os.getenv("RRFS_PACKING","simple")
             if mode=="c3_trial":
-                if not args.split or profile()!=938 or os.getenv("RRFS_REFERENCE"):
-                    raise ValueError("c3_trial requires split 938 and no bitwise reference")
+                if not args.split or profile() not in (938,940) or os.getenv("RRFS_REFERENCE"):
+                    raise ValueError("c3_trial requires split 938/940 and no bitwise reference")
                 from packing import repack
                 trial=Path(d)/'c3'
                 cycle=(r.start+timedelta(hours=r.lead)).strftime('%Y%m%d%H')
