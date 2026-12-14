@@ -54,11 +54,16 @@ done < expected_files.txt
 echo "[PASS] Generated $COUNT METGRID files"
 
 echo "===== Validate METGRID atmospheric and soil levels ====="
+atm_levels=51
+if [[ $WPS_STAGE == IC && ${WPS_IC_SOURCE:-HRRRDAS} == RRFSDAS ]]; then
+    atm_levels=66
+    "$WOFS_PYTHON" "$USHwofs/rrfs_wps.py" profiles expected_files.txt
+fi
 
 "$WOFS_PYTHON" \
     "$USHwofs/validate_wps_metgrid.py" \
     --manifest expected_files.txt \
-    --atmospheric-levels 51 \
+    --atmospheric-levels "$atm_levels" \
     --soil-levels 9
 
 if [[ "$SENDCOM" == "YES" ]]; then

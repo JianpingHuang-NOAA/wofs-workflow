@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import rrfs_wps
 import os
 import string
 from datetime import datetime, timedelta
@@ -25,6 +26,7 @@ def main():
     parser.add_argument("--wps-config", required=True)
 
     args = parser.parse_args()
+    rrfs = rrfs_wps.selected(args.stage, args.member)
 
     root = Path(args.homewofs).resolve()
     comout = Path(args.comout).resolve()
@@ -34,6 +36,8 @@ def main():
 
     stage_cfg = cfg[args.stage.lower()]
 
+    if rrfs:
+        cfg["prefix"] = "RRFS"
     member = args.member
 
     if not 1 <= member <= int(stage_cfg["ens_size"]):
@@ -116,24 +120,27 @@ def main():
     Path("Vtable").symlink_to(vtable)
 
     # Locate shared IC_PREP or BC_PREP inputs.
-    input_dir = comout / "INPUT" / f"mem{mem2}"
+    if rrfs:
+        files = rrfs_wps.inputs(args, start, end, vtable)
+    else:
+        input_dir = comout / "INPUT" / f"mem{mem2}"
 
-    pattern = stage_cfg["input_pattern"].format(
-        mem2=mem2,
-        mem4=mem4,
-    )
-
-    files = sorted(input_dir.glob(pattern))
-
-    if not files:
-        raise FileNotFoundError(
-            f"No input files: {input_dir}/{pattern}"
+        pattern = stage_cfg["input_pattern"].format(
+            mem2=mem2,
+            mem4=mem4,
         )
 
-    if args.stage == "IC" and len(files) != 1:
-        raise ValueError(
-            f"Expected one IC file, found {len(files)}"
-        )
+        files = sorted(input_dir.glob(pattern))
+
+        if not files:
+            raise FileNotFoundError(
+                f"No input files: {input_dir}/{pattern}"
+            )
+
+        if args.stage == "IC" and len(files) != 1:
+            raise ValueError(
+                f"Expected one IC file, found {len(files)}"
+            )
 
     # Reproduce WPS link_grib.csh naming.
     alphabet = string.ascii_uppercase

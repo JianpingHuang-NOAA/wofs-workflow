@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import rrfs_wps
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,6 +25,7 @@ def main():
     parser.add_argument("--wps-config", required=True)
 
     args = parser.parse_args()
+    rrfs = rrfs_wps.selected(args.stage, args.member)
 
     root = Path(args.homewofs).resolve()
     comout = Path(args.comout).resolve()
@@ -99,7 +101,7 @@ def main():
             f"UNGRIB_SUCCESS is missing: {ungrib_dir}"
         )
 
-    prefix = ungrib["prefix"]
+    prefix = "RRFS" if rrfs else ungrib["prefix"]
 
     expected_input = []
     expected_output = []

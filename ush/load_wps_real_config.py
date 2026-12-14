@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import rrfs_wps
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -25,6 +26,7 @@ def main():
     parser.add_argument("--wps-config", required=True)
 
     args = parser.parse_args()
+    rrfs = rrfs_wps.selected(args.stage, args.member)
 
     root = Path(args.homewofs).resolve()
     comout = Path(args.comout).resolve()
@@ -166,6 +168,9 @@ def main():
             real_cfg["p_top_requested"]
         )
 
+    if rrfs:
+        settings.update(num_metgrid_levels=66, num_metgrid_soil_levels=9)
+
     for key, value in settings.items():
 
         namelist = replace_setting(
@@ -238,6 +243,8 @@ def main():
 
         with Dataset(metfile) as nc:
 
+            if rrfs:
+                rrfs_wps.validate_columns(nc, get_namelist_integer("p_top_requested"))
             required_dims = {
                 "num_metgrid_levels": requested_atm,
                 "num_soilt_levels": requested_soil,

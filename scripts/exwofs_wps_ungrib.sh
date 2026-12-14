@@ -47,6 +47,10 @@ done < expected_files.txt
 
 echo "[PASS] Generated $COUNT required intermediate files"
 
+if [[ $WPS_STAGE == IC && ${WPS_IC_SOURCE:-HRRRDAS} == RRFSDAS ]]; then
+    "$WOFS_PYTHON" "$USHwofs/rrfs_wps.py" inventory expected_files.txt
+fi
+
 if [[ "$SENDCOM" == "YES" ]]; then
 
     PARENT="$(dirname "$COMOUT_UNGRIB")"
