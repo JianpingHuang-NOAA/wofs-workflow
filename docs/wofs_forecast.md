@@ -27,7 +27,14 @@ Successful members are not overwritten.
 * Hourly tasks: WRF_FCORES; half-hour: FCST_NTASKS_30 (72).
   Existing centralized forecast allocation otherwise applies. Verify against
   archived Slurm jobs before claiming legacy rank equivalence.
-* FCST_SIZE first members of ENS_SIZE; mapped REAL BCs as in DA cycling.
+* The operational default uses 36 DA cycling members and
+  18 free forecast members, consistent with CB-WoFS.
+* FCST_SIZE selects the first members of ENS_SIZE.
+  Forecast members 1 through 18 use their corresponding
+  EnKF analyses, physics templates and REAL boundary conditions.
+* An expanded 36-member forecast remains available by setting
+  FCST_SIZE to 36 before generating the runtime configuration.
+* Forecast ensemble selection does not change the DA ensemble size.
 * No additive noise; private copies of analysis and boundary files.
 * Require original forecast-specific namelists, forecast_vars_d01.txt and
   legacy forecast input.nml (not assumed equivalent to cycling input.nml).

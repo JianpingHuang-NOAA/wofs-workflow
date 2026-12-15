@@ -13,7 +13,7 @@ The forecast component reads completed EnKF analyses and REAL lateral boundary c
 | Platform | NOAA Ursa |
 | CDATE / region | 2026110215 / CSP |
 | Domain | 300 × 300 horizontal grid cells; 50 vertical levels |
-| DA ensemble / forecast ensemble | 36 / 36 |
+| DA ensemble / forecast ensemble | 36 / 18 |
 | HRRRE boundary ensemble | 18 |
 | DA interval | 15 minutes |
 | DA period | 202611021500–202611030300 |
@@ -109,7 +109,7 @@ For the reference case, review the following YAML values before generating a run
 | Setting | Value |
 |---|---:|
 | ENS_SIZE | 36 |
-| FCST_SIZE | 36 |
+| FCST_SIZE | 18 |
 | HRRRE_BCS | 18 |
 | FCST_SPINUP_MINUTES | 120 |
 | FCST_MINUTES_00 | 360 |
@@ -158,7 +158,7 @@ For each forecast initialization, the following products must be available befor
 | Boundary-update namelist | Verified forecast `input.nml` equivalent |
 | WRF static files | `fix/WRF/run/` |
 
-The J-job requires an ANALYSIS_CANDIDATE receipt matching the cycle, region and ensemble size, plus a STATE_COMPLETE receipt with validated inflation. Initial states must have the correct valid time and grid. Boundary files must cover the complete forecast interval. Members 19–36 reuse boundary members 1–18 via `1 + (member - 1) % HRRRE_BCS`.
+The J-job requires an ANALYSIS_CANDIDATE receipt matching the cycle, region and ensemble size, plus a STATE_COMPLETE receipt with validated inflation. Initial states must have the correct valid time and grid. Boundary files must cover the complete forecast interval. For optional 36-member forecasts, members 19–36 reuse boundary members 1–18 via `1 + (member - 1) % HRRRE_BCS`.
 
 For forecast-only review, the developer can provide approved read-only access to the **matching** validated E3 REAL BC and E4 DA analyses from the 1700 and 1730 UTC experiments, together with dataset provenance. Archive availability and permissions must be confirmed. Do not use the older standard COM boundary dataset for exact reproduction: it differs numerically from the E3 validation boundaries.
 
@@ -310,11 +310,11 @@ JOB_ID=$(bash ush/run_wofs_forecast.sh "$CFG" 202611021700 1)
 echo "$JOB_ID"
 ```
 
-Wait for successful completion and verify its member receipt before submitting remaining members. To test the full 36-member ensemble after member 1 succeeds, use array 2-36. The launcher refuses an existing member output. A 1530 UTC run with WRF_FORECAST_DEVELOPMENT=YES is a controlled development test, not a scheduled historical forecast start.
+Wait for successful completion and verify its member receipt before submitting remaining members. To test the default 18-member ensemble after member 1 succeeds, use array 2-18. The launcher refuses an existing member output. A 1530 UTC run with WRF_FORECAST_DEVELOPMENT=YES is a controlled development test, not a scheduled historical forecast start.
 
 ### 7.3 Full-ensemble execution
 
-For a fresh output directory (skip the first submission if you completed the smoke test; instead use 2-36 as described above):
+For a fresh output directory (skip the first submission if you completed the smoke test; instead use 2-18 as described above):
 
 ```bash
 JOB6=$(bash ush/run_wofs_forecast.sh "$CFG" 202611021700)
@@ -322,7 +322,7 @@ JOB3=$(bash ush/run_wofs_forecast.sh "$CFG" 202611021730)
 echo "SIX_HOUR_JOB=$JOB6 THREE_HOUR_JOB=$JOB3"
 ```
 
-Omitting the array argument submits all configured members. Explicit arrays such as 1,19,36 allow testing the expanded member mapping; the accepted array syntax is digits, commas and hyphens (no percent throttle in this launcher). Submit smaller disjoint member groups if scheduler or storage limits require it. Do not submit duplicate arrays for a cycle.
+Omitting the array argument submits all configured members. Explicit arrays such as 1,9,18 allow testing the default member mapping; the accepted array syntax is digits, commas and hyphens (no percent throttle in this launcher). Submit smaller disjoint member groups if scheduler or storage limits require it. Do not submit duplicate arrays for a cycle.
 
 ## 8. Monitoring and acceptance criteria
 
@@ -354,20 +354,20 @@ FCST_COM_DIR/
       namelist.input
       runtime_sources.txt
     ...
-    mem36/
+    mem18/
     forecast_complete.json
   202611021730/
-    mem01/ ... mem36/
+    mem01/ ... mem18/
     forecast_complete.json
   logs/
 ```
 
 Expected inventory excludes namelists, logs and receipts:
 
-| Forecast | wrfwof per member | wrfout per member | All forecast files (36 members) |
+| Forecast | wrfwof per member | wrfout per member | All forecast files (18 members) |
 |---|---:|---:|---:|
-| 1700–2300 | 73 | 2 | 2700 |
-| 1730–2030 | 37 | 2 | 1404 |
+| 1700–2300 | 73 | 2 | 1350 |
+| 1730–2030 | 37 | 2 | 702 |
 
 ### 8.2 Review output inventory and receipts
 
@@ -375,12 +375,16 @@ Use this compact check after both full ensembles finish. It verifies the exact e
 
 ```bash
 export FCST_COM_DIR
+export FCST_SIZE
+: "${FCST_SIZE:?Load FCST_SIZE from the generated runtime configuration}"
 "$WOFS_PYTHON" - <<'PY'
 import json
 import os
 from pathlib import Path
 from datetime import datetime, timedelta
 
+size = int(os.environ["FCST_SIZE"])
+assert size > 0
 root = Path(os.environ["FCST_COM_DIR"])
 for cycle, minutes in (("202611021700", 360), ("202611021730", 180)):
     start = datetime.strptime(cycle, "%Y%m%d%H%M")
@@ -393,10 +397,10 @@ for cycle, minutes in (("202611021700", 360), ("202611021730", 180)):
     directory = root / cycle
     full = json.loads((directory / "forecast_complete.json").read_text())
     assert full["status"] == "FORECAST_COMPLETE"
-    assert len(full["members"]) == 36
-    assert {r["member"] for r in full["members"]} == set(range(1, 37))
+    assert len(full["members"]) == size
+    assert {r["member"] for r in full["members"]} == set(range(1, size + 1))
     total = 0
-    for m in range(1, 37):
+    for m in range(1, size + 1):
         member = directory / f"mem{m:02d}"
         r = json.loads((member / "forecast_member.json").read_text())
         assert r["member"] == m and r["initialization"] == cycle
@@ -410,13 +414,20 @@ for cycle, minutes in (("202611021700", 360), ("202611021730", 180)):
         assert all((member / p).is_file() and
                    (member / p).stat().st_size > 0 for p in products)
         total += len(products)
-    print(f"{cycle}: MEMBERS=36/36 FILES={total} STATUS=PASS")
+    print(f"{cycle}: MEMBERS={size}/{size} FILES={total} STATUS=PASS")
 PY
 ```
 
 The aggregate receipt's scientific_validation_complete flag is not an assertion of scientific acceptance. Use a controlled comparison and documented provenance for scientific conclusions.
 
 ## 9. Scientific reproducibility and review scope
+
+The operational default uses 36 cycling members and 18 free
+forecast members. The completed development validation below
+used the expanded 36-member forecast configuration. These
+historical results are retained for reproducibility.
+
+
 
 For a controlled binary comparison, hold the analysis, boundary files, WRF/BC-update executables, FIX tables, namelist and MPI decomposition fixed. Compare corresponding wrfwof and wrfout files using cmp or SHA-256 on compute nodes. If bytes differ, examine all NetCDF variable values, dimensions and attributes, separating metadata differences from numerical fields. Do not assume that two independently generated DA/REAL datasets are interchangeable.
 

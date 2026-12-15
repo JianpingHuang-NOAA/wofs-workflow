@@ -521,3 +521,199 @@ standard COM and validation WPS/REAL products.
 
 These remaining system integration activities are
 distinct from the completed forecast component tests.
+
+## F17 — Operational 18-member forecast validation
+
+The default forecast ensemble size was restored to 18 members
+to maintain consistency with CB-WoFS while preserving the
+36-member data assimilation ensemble.
+
+The first 18 EnKF analysis members were used for forecasting
+with their corresponding physics templates and REAL boundary
+condition members.
+
+The optional 36-member forecast configuration remains supported.
+
+### Experimental configuration
+
+| Parameter | Value |
+|---|---|
+| Case | 20261102 |
+| Domain | CSP |
+| Platform | NOAA Ursa |
+| DA cycling members | 36 |
+| Forecast members | 18 |
+| Boundary members | 18 |
+| Forecast initializations | 1700 and 1730 UTC |
+| Forecast durations | 6 and 3 hours |
+| MPI tasks per member | 128 and 72 |
+
+### Execution acceptance
+
+| Initialization | Successful members | Forecast products |
+|---|---:|---:|
+| 1700 UTC | 18/18 | 1350 |
+| 1730 UTC | 18/18 | 702 |
+| Total | 36/36 | 2052 |
+
+Both initializations produced complete aggregate forecast
+receipts.
+
+### F17B — Byte-level reproducibility
+
+The 18-member forecasts were compared against the corresponding
+first 18 members of the original 36-member forecast experiment,
+using the previously validated E4 analyses and E3 boundary
+condition inputs.
+
+| Metric | Result |
+|---|---:|
+| Files compared | 2052 |
+| Byte-identical files | 1981 |
+| Files with byte differences | 71 |
+| Byte-identical percentage | 96.54% |
+| Comparison read errors | 0 |
+
+All 71 differences occurred in member 18 of the 1700 UTC
+six-hour forecast.
+
+### F17C — NetCDF numerical reproducibility
+
+All 71 differing files underwent variable-level and attribute
+comparison.
+
+| Metric | Result |
+|---|---:|
+| NetCDF files examined | 71 |
+| Variable comparisons | 5822 |
+| Identical variable values | 5822 |
+| Different variable values | 0 |
+| XTIME.description differences | 71 |
+| XTIME.units differences | 71 |
+
+The differences were confined to the XTIME description
+and units attributes. All compared variable values,
+including the numerical time coordinates, were identical.
+
+The metadata differences involved the following strings:
+
+- minutes since 0000-00-00 00:00:00
+- minutes since 0000-00-00 00:**:00
+
+The invalid time origins require separate investigation
+for downstream NetCDF time interpretation.
+
+### Conclusion
+
+For the tested CSP case and both forecast initializations,
+reducing the forecast ensemble from 36 to 18 members preserved
+all compared numerical forecast fields for members 1 through 18.
+
+The workflow retains independent DA and forecast ensemble
+configuration and supports expanded forecast experiments.
+
+### Validation provenance
+
+| Experiment | Slurm job |
+|---|---|
+| Six-hour forecast | 29099562 |
+| Three-hour forecast | 29099665 |
+| Parallel byte comparison | 29102312 |
+
+## F17 — CB-WoFS 18-member forecast validation
+
+### Configuration
+
+The forecast workflow was evaluated on NOAA Ursa using the
+November 2, 2026, CSP case, consistent with the current CB-WoFS
+ensemble configuration.
+
+| Parameter | Value |
+|---|---:|
+| ENS_SIZE | 36 |
+| NANALS | 36 |
+| HRRRE_BCS | 18 |
+| FCST_SIZE | 18 |
+| Forecast members | 01–18 |
+| Horizontal grid | 300 x 300 |
+| Vertical levels | 50 |
+| WRF time step | 15 seconds |
+
+The first 18 analysis members were used to initialize the forecasts.
+The 36-member data assimilation configuration was retained.
+
+### F17A — Forecast execution
+
+| Initialization (UTC) | Duration | MPI tasks/member | Slurm job | Result |
+|---|---:|---:|---|---|
+| 202611021700 | 6 hours | 128 | 29099562 | 18/18 PASS |
+| 202611021730 | 3 hours | 72 | 29099665 | 18/18 PASS |
+
+All 36 forecast executions completed successfully with exit code 0.
+
+### Forecast output inventory
+
+| Product | 1700 UTC | 1730 UTC |
+|---|---:|---:|
+| forecast_member.json | 18 | 18 |
+| wrfout_d01 | 36 | 36 |
+| wrfwof_d01 | 1314 | 666 |
+| forecast_complete.json | 1 | 1 |
+| Total WRF output files | 1350 | 702 |
+
+### F17B — Byte-level reproducibility
+
+The 18-member forecast outputs were compared against the corresponding
+first 18 members of the previous 36-member forecast experiment.
+
+Parallel comparison Slurm array job 29102312 was used.
+
+| Metric | Result |
+|---|---:|
+| Total files compared | 2052 |
+| Byte-identical files | 1981 |
+| Files requiring numerical comparison | 71 |
+| Missing files or comparison issues | 0 |
+
+All byte differences occurred in member 18 of the 1700 UTC forecast.
+All 702 files from the 1730 UTC forecast were byte-identical.
+
+### F17C — Numerical reproducibility
+
+All 71 files with byte differences underwent additional NetCDF
+variable and attribute comparisons.
+
+| Metric | Result |
+|---|---:|
+| Files compared | 71 |
+| Variable comparisons | 5822 |
+| Identical variable comparisons | 5822 |
+| Different variable comparisons | 0 |
+| Attribute differences | 142 |
+
+The differences were confined to the following attributes.
+
+| Attribute | Differences |
+|---|---:|
+| XTIME.description | 71 |
+| XTIME.units | 71 |
+
+The reference attribute contained `minutes since 0000-00-00 00:00:00`.
+The new attribute contained `minutes since 0000-00-00 00:**:00`.
+
+The XTIME metadata discrepancy requires separate investigation,
+particularly for downstream applications that decode time coordinates.
+No numerical forecast field differences were detected.
+
+### Conclusion
+
+The 18-member forecast configuration successfully reproduced all
+numerical forecast field values from the corresponding members of
+the previous 36-member experiment for both initialization times.
+
+The default forecast ensemble size is 18, consistent with CB-WoFS.
+The cycling ensemble size remains 36. Configurable forecast ensemble
+sizes and all 36 member-specific forecast templates are retained.
+
+Full-file bitwise reproducibility remains subject to the documented
+XTIME metadata exception.

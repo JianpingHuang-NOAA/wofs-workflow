@@ -6,7 +6,12 @@ export WOFS_PYTHON="${WOFS_PYTHON:-$HOMEwofs/python_env/bin/python3}"
 export MEMBER="$3"
 settings=$("$WOFS_PYTHON" "$HOMEwofs/ush/forecast_config.py" "$1" "$2")
 eval "$settings"
-[[ "$MEMBER" =~ ^[1-9][0-9]*$ ]] && (( MEMBER <= FCST_SIZE ))
+if [[ ! "$MEMBER" =~ ^[1-9][0-9]*$ ]] ||
+   (( MEMBER > FCST_SIZE )); then
+    echo "[ERROR] Invalid forecast member: $MEMBER" >&2
+    echo "[ERROR] Valid range: 1-$FCST_SIZE" >&2
+    exit 1
+fi
 export ANALYSIS_DIR="$DA_COM_DIR/$WRF_START_TIME/ENKF"
 export BC_ROOT="$REAL_BC_COM_DIR"
 : "${WRF_ALLOW_ANALYSIS_CANDIDATE:?Explicit development authorization required}"

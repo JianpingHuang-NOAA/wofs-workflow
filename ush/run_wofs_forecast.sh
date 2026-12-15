@@ -16,8 +16,36 @@ mapfile -t args <<< "$resources"
 [[ -s "${WRF_FORECAST_VARS:-$HOMEwofs/parm/wrf/forecast_vars_d01.txt}" ]]
 [[ -s "$DA_COM_DIR/$cycle/ENKF/analysis_candidate.json" ]]
 [[ -s "$DA_COM_DIR/$cycle/STATE/state_complete.json" ]]
-array="${3:-1-$FCST_SIZE}"
-[[ "$array" =~ ^[0-9,-]+$ ]]
+array="${3-1-$FCST_SIZE}"
+
+# Validate forecast member selections before Slurm submission.
+"$WOFS_PYTHON" - "$array" "$FCST_SIZE" <<'PY'
+import re
+import sys
+
+seen = set()
+
+for part in sys.argv[1].split(","):
+    match = re.fullmatch(
+        r"([1-9][0-9]*)(?:-([1-9][0-9]*))?", part
+    )
+
+    if not match:
+        sys.exit("Invalid forecast array item: " + repr(part))
+
+    lo = int(match[1])
+    hi = int(match[2] or match[1])
+
+    if not lo <= hi <= int(sys.argv[2]):
+        sys.exit("Invalid forecast range: " + part)
+
+    members = range(lo, hi + 1)
+
+    if seen.intersection(members):
+        sys.exit("Repeated forecast member in " + part)
+
+    seen.update(members)
+PY
 logs="$FCST_COM_DIR/logs/$cycle"
 mkdir -p "$logs"
 sbatch --parsable "${args[@]}" --array="$array" --export=ALL \

@@ -16,7 +16,7 @@
 #   Slurm launcher for one WRF forecast ensemble member.
 #
 # Usage:
-#   sbatch --array=1-36 jwofs_wrf_forecast.sh \
+#   sbatch --array=1-18 jwofs_wrf_forecast.sh \
 #       DA_RUNTIME_CONFIG ANALYSIS_TIME
 #
 # Platform: NOAA Ursa
