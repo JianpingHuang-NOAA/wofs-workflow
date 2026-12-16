@@ -58,7 +58,12 @@ Comprehensive numerical validation remains pending.
 
 GSI/EnKF and WRF cycling have been integrated, and the
 three-cycle CSP development acceptance has been completed.
-FCST, POST, and PLOT integration and testing remain pending.
+The 18-member WRF forecast workflow has been integrated and tested
+on Ursa. POST ensemble summary processing has been integrated and
+validated for selected CSP forecast cycles.
+
+POST swath processing, remaining POST products, PLOT, and complete
+end-to-end workflow acceptance remain pending.
 
 ## GSI/EnKF DA Cycling
 
@@ -105,3 +110,46 @@ See [GSI/EnKF DA Cycling](docs/gsi_enkf_da_cycling.md)
 for build instructions, FIX provisioning, configuration,
 computational resources, retrospective input requirements,
 workflow execution, and acceptance criteria.
+
+
+## POST Ensemble Summary Processing
+
+The WoFS v1.0 POST summary workflow supports:
+
+- A pinned external POST source repository.
+- An independent, workflow-owned Python environment.
+- Lock-based dependency installation on Ursa.
+- Locally compiled CAPE diagnostics.
+- Parallel hourly processing of 18-member WRF forecasts.
+- Six-hour forecasts initialized on the hour.
+- Three-hour forecasts initialized on the half-hour.
+- Optional numerical comparison against reference summary products.
+- Verified publication to the standard WoFS COM directory.
+- Independent summary product quality control.
+
+### Installation
+
+After checking out the pinned POST external, run:
+
+    bash sorc/build.sh --post
+    bash sorc/build.sh --post-check
+
+These commands install or validate the independent POST environment
+without modifying the existing executable build procedure.
+
+### Development validation
+
+The November 2, 2026 CSP case demonstrated exact decoded numerical
+agreement for 13,090 variable comparisons across 110 summary files.
+
+Independent clean and lock-based installations also reproduced all
+1,547 variable comparisons for a first-hour forecast regression.
+
+These results establish workflow reproducibility for the tested
+summary products. Known scientific limitations, including nonphysical
+reference cloud-top temperature values, require further investigation.
+
+### Documentation and reviewer instructions
+
+- [POST summary workflow](docs/post_summary.md)
+- [POST summary validation](docs/post_summary_validation.md)

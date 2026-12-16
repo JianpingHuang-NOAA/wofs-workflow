@@ -1,0 +1,132 @@
+################################################################################
+#
+# WoFS post-processing run config (template)
+#
+# Copy to workspace/configs/<name>.yaml (git-ignored) and edit the copy.
+# Only run-level settings live here. Modes and variable lists default to the
+# package configs in wofs/conf/ (the same defaults cb-WoFS uses); set something
+# under `overrides:` only to change one product for this run.
+#
+# The grid + include_smoke settings are used to set the cb-WoFS model_run_type:
+#     WRF -> 0, WRF + smoke -> 1, MPAS -> 2
+################################################################################
+
+# RUN SETTINGS
+# ------------
+grid : 'WRF'                         # model grid – either WRF or MPAS
+grid_dx : 3                          # horizontal grid spacing (km)
+
+rundate : 'YYYYMMDD'                 # case date
+date_ext : ''                        # optional suffix added to date folder to distinguish runs (e.g., <rundate>_sedom)
+first_hour : 17                      # first init hour (UTC) of the run day; init hours below this are the next calendar day
+
+process_times : [ '1700', '1800', '1900', '2000', '2100', '2200',     # initialization times (HHMM) to process
+                  '2300', '0000', '0100', '0200', '0300' ]
+
+# =================================================================================================================================
+
+# PRODUCT SETTINGS
+# -----------------
+tropical: False                      # optionally create tropical cyclone (TC) products
+include_smoke: False                 # smoke/fire run: create smoke/fire products
+
+
+# PROCESSING STEPS
+# ----------------
+steps:                               # order: ALL -> SWT/30M/60M -> WEB -> plots
+  summary: True                      # wofs_ALL_*.nc  (make_summary_file)
+  swt: True                          # wofs_SWT_*.nc  (continuous swaths)
+  swath_30m: True                    # wofs_30M_*.nc  (discrete 30-min swaths)
+  swath_60m: True                    # wofs_60M_*.nc  (discrete 60-min swaths)
+  web: True                          # wofs_WEB_*.nc  (web viewer data; kept for parity checks with cb-WoFS)
+  plots: True                        # PNGs -> image_files/<HHMM><suffix>/ (domain map once in image_files/)
+compress: True                       # cb-WoFS ncks quantization of ALL/WEB files (needs nco)
+
+
+# PLOT STEP SUBSET
+# ----------------
+# 'domain' runs once per date; the others run per init and time index
+# plot_families: [domain, timestep, member, paintball, swath, severe, hourly, qpf]   # subset for testing; default all
+
+
+# RUN MODE
+# --------
+post_mode: after                     # after = all forecast files exist first; realtime = process each file as it appears
+
+
+# FORECAST OUTPUT SETTINGS
+# ------------------------
+dt : 5                               # output file timestep in minutes
+nt : 72                              # number of output times after init (forecast length = nt x dt)
+
+
+# PARALLELISM
+# -----------
+nproc : 12                           # number of processes per init time
+ninit: auto                          # init times run at once (post_mode after only); a number, or auto = Slurm CPUs // nproc
+
+# =================================================================================================================================
+
+# DIRECTORY PATHS:
+# ----------------
+
+# ** INPUTS
+# Input paths with no {placeholders} get /<rundate><date_ext>/<HHMM>/ added for each init (Odin/omd_dev layout).
+# With placeholders the path is used as written, filled in per init time:
+#   {init:<strftime>}  e.g. {init:%Y%m%d%H%M} -> 202611021700
+#   {rundate} {date_ext} {hhmm}
+# Then * and ? match existing folders (exactly one must match), e.g. cb-WoFS output:
+#   fcstpath: /scratch4/.../output/WOFSRun{rundate}-*/{init:%Y%m%d%H%M}/fcst/
+
+file_prefix: wrfwof_d01                  # prefix of model output files
+member_prefix: null                      # member folder prefix, e.g. 'ENS_MEM_' or 'mem'; null -> auto-detect ENS_MEM_N / memNNN / memN
+fcstpath: /path/to/FCST/                 # directory with the ens member folders (ENS_MEM_N / memNNN / memN) for each init
+
+domainpath: /path/to/POST/               # geo_em.d01.nc for the domain map [plot only]: a .nc file path, or a folder
+                                         #   (plain folder -> <domainpath>/<rundate>/<domain_subdir>/geo_em.d01.nc);
+                                         #   {placeholders} and * ? as in fcstpath, e.g. .../WOFSRun{rundate}-*/geo_em.d01.nc
+domain_subdir: ''                        # subdir holding geo_em.d01.nc when domainpath is a folder [plot only]
+
+
+# ** OUTPUTS
+# Everything for one date goes in <postpath>/<rundate><date_ext>/, one subfolder per type:
+#   summary_files/<HHMM><suffix>/   post files (ALL/SWT/30M/60M/WEB)
+#   flags/<HHMM><suffix>/           step completion flags (<step>_SUCCESS)
+#   image_files/<HHMM><suffix>/     PNG output files (plotting step)
+postpath: /path/to/POST/
+out_suffix: ''                       # test runs, e.g. _test -> summary_files/1700_test/; --suffix overrides
+
+# ** OPTIONAL (verification / web viewer; not used by the core chain):
+# jsonpath : /path/to/json/              # directory containing webviewer metadata JSONs
+# mrmspath : /path/to/MRMS/              # directory containing MRMS files
+# asospath : /path/to/ASOS/              # directory containing ASOS files
+# lsrwwapath : /path/to/LSR_WWA/         # directory containing LSRs, NWS forecast product files
+
+
+# =================================================================================================================================
+
+# PRODUCT OVERRIDES
+# -----------------
+overrides:                           # leave empty to use the package defaults (wofs/conf/*.yml).
+  # Swath variables (include list) for SWT/30M/60M.
+  # null -> package `swath_vars` in wofs/conf/default_config.yml (the list cb-WoFS uses; MPAS: everything minus `swath_excl_vars_mpas`).
+  swath_variables: null
+
+  # Configs for the WEB instant step.
+  # null -> package defaults (config_nmep_and_percentiles.yml / config_paintballs.yml) = main cb-WoFS.
+  # Experimental viewer (adds the 64 *__instant swath products):
+  #   web_configs:
+  #     nmep_and_percentiles: config_nmep_and_percentiles_web.yml
+  #     paintballs: config_paintballs_web.yml
+  web_configs: null
+
+  # Plot-step variable lists. null -> package `plot_vars` in wofs/conf/default_config.yml (the lists cb-WoFS uses).
+  # To change one, set only that key; [] turns a list off
+  #   plots:
+  #     instant_nmep: ["echo_tops", "rfti"]
+  #     instant_nmep_smoke: []
+  #     instant_percentiles: []
+  #     instant_percentiles_smoke: []
+  #     swath_paintball_step: []
+  #     tc: []
+  plots: null

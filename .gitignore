@@ -30,6 +30,7 @@ logs/
 /sorc/WPS/
 /sorc/UPP/
 /sorc/GSI/
+/sorc/POST/
 
 # Credentials
 .env
@@ -60,3 +61,6 @@ __pycache__/
 
 # RADAR external source
 /sorc/RADAR/
+
+/sorc/.post-install/
+/python_env_post/

@@ -1,0 +1,2 @@
+export post_conda_ver=25.11.0
+export post_python_ver=3.10.13

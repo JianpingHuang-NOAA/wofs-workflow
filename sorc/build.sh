@@ -6,6 +6,8 @@
 #   ./sorc/build.sh
 #   ./sorc/build.sh --all
 #   ./sorc/build.sh --checkout
+#   ./sorc/build.sh --post
+#   ./sorc/build.sh --post-check
 #   ./sorc/build.sh --status
 #   ./sorc/build.sh --help
 #
@@ -39,10 +41,12 @@ usage() {
 WoFS v1.0 centralized build utility
 
 Usage:
-    $0 --all       Build and install all executables
-    $0 --checkout  Download external source repositories
-    $0 --status    Report external and executable status
-    $0 --help      Display this message
+    $0 --all         Build and install all executables
+    $0 --checkout    Download external source repositories
+    $0 --post        Install or reuse the POST environment
+    $0 --post-check  Validate the existing POST installation
+    $0 --status      Report external, executable and POST status
+    $0 --help        Display this message
 
 Default: --all
 
@@ -66,6 +70,14 @@ case "${1:---all}" in
         exec "$CHECKOUT"
         ;;
 
+    --post)
+        exec bash "$HOMEwofs/sorc/install_post_python.sh" --install
+        ;;
+
+    --post-check)
+        exec bash "$HOMEwofs/sorc/install_post_python.sh" --check
+        ;;
+
     --status)
         "$CHECKOUT" --status || true
 
@@ -86,6 +98,24 @@ case "${1:---all}" in
                 echo "[MISSING] $exe"
             fi
         done
+
+        echo
+        echo "===== Installed POST environment ====="
+
+        if [[ -x "$HOMEwofs/python_env_post/bin/python" ]]; then
+            echo "[PRESENT] $HOMEwofs/python_env_post"
+        else
+            echo "[MISSING] $HOMEwofs/python_env_post"
+        fi
+
+        if [[ -s "$HOMEwofs/sorc/.post-install/current/POST_PIN" ]]; then
+            echo "[PRESENT] $HOMEwofs/sorc/.post-install/current"
+            echo "POST source: $(cat "$HOMEwofs/sorc/.post-install/current/POST_PIN")"
+        else
+            echo "[MISSING] POST runtime installation"
+        fi
+
+        echo "Use $0 --post-check for full POST runtime validation."
 
         exit 0
         ;;

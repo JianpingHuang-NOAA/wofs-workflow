@@ -1,0 +1,102 @@
+# WoFS ensemble summary on Ursa
+
+The POST external is [cbwofs-ursa-v1.0](https://github.com/MandaChasteen-NOAA/frdd-wofs-post/releases/tag/cbwofs-ursa-v1.0),
+commit 0f3321f5039b481103dc3c96220cd70ff011fb9c. Check out sorc/POST
+through Externals.cfg. Keep the upstream template and wofs/conf unchanged.
+The workflow snapshots parm/post/run_config.yaml at submission.
+
+## Installation
+
+Use a clean Ursa Bash shell with modules, gcc and gfortran available.
+Check out the pinned POST external through Externals.cfg before installation.
+
+From the workflow root run:
+
+    bash sorc/build.sh --post
+    bash sorc/build.sh --post-check
+
+The centralized build controller delegates POST installation and validation
+to sorc/install_post_python.sh. The existing executable build procedure
+remains separate and unchanged.
+
+The installer loads the rdhpcs-conda/25.11.0 module through
+modulefiles/ursa_post.lua and versions/post.ver. It creates a workflow-owned
+Python 3.10.13 environment under python_env_post.
+
+The installation uses:
+
+- sorc/requirements_post.yml: readable scientific dependency specification.
+- sorc/requirements_post_ursa_linux64.lock: validated explicit Conda
+  package inventory for Ursa Linux x86-64.
+- Explicitly versioned Pip dependencies and a pinned MontePython revision.
+- A pinned POST external revision and a locally compiled CAPE extension.
+
+The Conda lock contains 273 package builds. MontePython is installed from
+commit f412b34fdf1281d725f270d08c559b152d2bc398.
+WRF-Python is deliberately excluded to reproduce the reference runtime.
+
+Existing environments are validated and reused without automatically
+updating packages. The --post-check option validates an existing
+installation without creating a new environment or rebuilding CAPE.
+
+Only successful POST builds advance sorc/.post-install/current.
+Keep the Python environment and compiled installation available while
+jobs are running. Treat validated installations as immutable.
+
+All POST phases, including independent QC, select the workflow-owned
+Python environment regardless of inherited POST_ENV and WOFS_PYTHON.
+No personal or external workflow Python environment is required.
+
+For additional runtime and publication fixture tests:
+
+    export HOMEwofs="$PWD"
+    export POST_WORK=/absolute/writable/scratch
+    bash tests/check_post_cape.sh
+
+    (
+        set -eo pipefail
+        source ush/activate_post_python.sh --activate
+        python tests/check_summary_publication.py
+    )
+
+The lock-based installation has been validated on Ursa.
+Portability to WCOSS2 and NIMBUS remains to be tested.
+
+## Reviewer run
+
+Set POST_WORK to an absolute writable scratch directory and
+FCST_COM_DIR to the absolute CSP FCST root. Each cycle needs exactly
+mem01 through mem18, an aggregate receipt (18 or 36 rows), matching member
+receipts, history endpoints and five-minute wrfwof files. Keep inputs immutable.
+For a scratch-only test with no reference or publication run
+
+    unset POST_COM_DIR POST_REFERENCE POST_REQUIRE_COMPARE
+    bash workflow/shell/post/submit_post_summary.sh 202611021900
+
+Set POST_REFERENCE to a same-cycle summary directory for exact decoded
+comparison. Set POST_COM_DIR to the absolute POST destination for publication.
+Set POST_REQUIRE_COMPARE=YES together with a reference to require comparison.
+Use a fresh destination for each test. Existing cycles are rejected.
+
+The controller submits workflow/shell/post/jwofs_post_summary.sh, which
+invokes jobs/JWOFS_POST_SUMMARY. Each task checks assigned headers and writes
+private YAML. scripts/exwofs_post_summary.sh activates POST and invokes
+ush/post_summary.py. It filters the pinned summary task list in memory.
+Recheck the filter when updating upstream. No separate preparation job runs.
+
+Hourly starts use six tasks and 73 products. Half-hour starts use three
+tasks and 37 products. Task zero includes initialization and 12 leads.
+Remaining tasks each cover 12 more leads. The default worker counts are
+13 and 12, capped by CPUs per task. Set POST_ACCOUNT, POST_PARTITION,
+POST_QOS, POST_CPUS, POST_MEM and POST_TIME to override wofs, u1-compute,
+batch, 16 CPUs, 192G and 30 minutes. POST_TIME also controls comparison.
+
+Read POST_WORK/latest_summary_YYYYMMDDHHMM.txt for the run directory.
+Inspect hour.id, final.id, optional compare.id and publish.id and the
+corresponding logs. Failure cancels dependent stages. Finalization checks
+names and basic headers and hard-links files under POST in the run directory.
+Publication verifies independent copies with SHA-256 and renames a temporary
+directory into POST_COM_DIR/YYYYMMDD/summary_files/HHMM. Wait for
+summary_complete.json before consuming products.
+
+See [validation](post_summary_validation.md) for scope and limitations.

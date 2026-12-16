@@ -1,0 +1,8 @@
+#!/bin/bash --login
+set -eo pipefail
+unset PYTHONHOME PYTHONPATH
+export TZ=UTC PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export OMP_MAX_ACTIVE_LEVELS=1
+source "$HOMEwofs/ush/activate_post_python.sh" --activate
+exec bash "$HOMEwofs/jobs/JWOFS_POST_SUMMARY" "$@"
