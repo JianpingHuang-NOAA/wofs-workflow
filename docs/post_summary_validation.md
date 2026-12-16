@@ -24,7 +24,7 @@ The QC job selects the workflow-owned POST Python environment.
 
     qc=$(mktemp -d "$POST_WORK/qc.1900.XXXXXXXX")
     sbatch --export=ALL --output="$qc/qc.log" --error="$qc/qc.err" \
-        workflow/shell/post/check_post_summary.sbatch \
+        tests/check_post_summary.sbatch \
         --directory "$POST_COM_DIR/20261102/summary_files/1900" \
         --cycle 202611021900 --expected 73 --output "$qc"
 

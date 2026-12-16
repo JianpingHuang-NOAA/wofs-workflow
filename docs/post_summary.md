@@ -71,7 +71,8 @@ receipts, history endpoints and five-minute wrfwof files. Keep inputs immutable.
 For a scratch-only test with no reference or publication run
 
     unset POST_COM_DIR POST_REFERENCE POST_REQUIRE_COMPARE
-    bash workflow/shell/post/submit_post_summary.sh 202611021900
+    export SENDCOM=NO KEEPDATA=YES
+    bash tests/submit_post_summary.sh 202611021900
 
 Set POST_REFERENCE to a same-cycle summary directory for exact decoded
 comparison. Set POST_COM_DIR to the absolute POST destination for publication.
@@ -89,14 +90,33 @@ tasks and 37 products. Task zero includes initialization and 12 leads.
 Remaining tasks each cover 12 more leads. The default worker counts are
 13 and 12, capped by CPUs per task. Set POST_ACCOUNT, POST_PARTITION,
 POST_QOS, POST_CPUS, POST_MEM and POST_TIME to override wofs, u1-compute,
-batch, 16 CPUs, 192G and 30 minutes. POST_TIME also controls comparison.
+batch, 16 CPUs, 192G and 30 minutes.
+
+The integrated SUMMARY job uses one CPU, 24G memory and
+a 60-minute time limit. POST_SUMMARY_MEM and POST_SUMMARY_TIME
+override these resources.
+
+SENDCOM=YES enables publication and is the default.
+KEEPDATA=NO removes temporary products after successful
+publication. Scratch-only runs retain their products.
 
 Read POST_WORK/latest_summary_YYYYMMDDHHMM.txt for the run directory.
-Inspect hour.id, final.id, optional compare.id and publish.id and the
-corresponding logs. Failure cancels dependent stages. Finalization checks
-names and basic headers and hard-links files under POST in the run directory.
-Publication verifies independent copies with SHA-256 and renames a temporary
-directory into POST_COM_DIR/YYYYMMDD/summary_files/HHMM. Wait for
-summary_complete.json before consuming products.
+Inspect hour.id, summary.id and the corresponding logs.
+
+The integrated SUMMARY job runs finalization, optional numerical
+comparison and COM publication sequentially after all hourly tasks
+complete successfully.
+
+Finalization checks names and basic headers and hard-links files
+under POST in the run directory. Publication verifies independent
+copies with SHA-256 and atomically renames the staged directory into
+POST_COM_DIR/YYYYMMDD/summary_files/HHMM.
+
+Wait for summary_complete.json before consuming products.
+The SUMMARY receipt records the cycle, file count, source,
+optional comparison results and product checksums.
+
+See [integrated workflow validation](post_workflow_validation.md)
+for the final production acceptance and performance results.
 
 See [validation](post_summary_validation.md) for scope and limitations.

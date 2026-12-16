@@ -1,0 +1,106 @@
+
+(
+set -euo pipefail
+
+export HOMEwofs=/scratch3/NCEPDEV/wofs/$USER/wofs-workflow-post
+
+export POST_WORK=/scratch3/NCEPDEV/stmp/$USER/wofs_validation/2026110215/CSP/post
+
+export FCST_COM_DIR=/scratch3/NCEPDEV/stmp/$USER/com/wofs/v1.0/wofs.20261102/15/CSP/FCST
+
+export POST_COM_DIR=/scratch3/NCEPDEV/stmp/$USER/com/wofs/v1.0/wofs.20261102/15/CSP/POST
+
+export SENDCOM=YES
+export KEEPDATA=NO
+export POST_REFERENCE=off
+
+export POST_CPUS=16
+export POST_MEM=192G
+export POST_TIME=00:30:00
+
+export POST_SUMMARY_MEM=24G
+export POST_SUMMARY_TIME=01:00:00
+
+export POST_WEB_CPUS=16
+export POST_WEB_MEM=128G
+export POST_WEB_TIME=01:00:00
+
+unset POST_DEPENDENCY_JOB POST_SWATH_PUBLISH
+
+cd "$HOMEwofs"
+
+cycles=(
+    202611021700
+    202611021800
+    202611021830
+    202611022000
+    202611022030
+    202611022100
+)
+
+echo "===== 1. Preflight validation ====="
+
+test "$(git branch --show-current)" = feature/post
+
+test -x tests/submit_post.sh
+
+test -d "$FCST_COM_DIR"
+test -d "$POST_COM_DIR"
+test -d "$POST_WORK"
+
+for cycle in "${cycles[@]}"; do
+    dest="$POST_COM_DIR/${cycle:0:8}/summary_files/${cycle:8:4}"
+
+    if [[ -e "$dest" ]]; then
+        echo "[STOP] Existing COM destination: $dest"
+        exit 1
+    fi
+
+    if [[ -e "$POST_WORK/latest_post_$cycle.txt" ]]; then
+        echo "[STOP] Existing submission pointer: $cycle"
+        exit 1
+    fi
+
+    echo "[PASS] $cycle"
+done
+
+echo "===== 2. Create submission log ====="
+
+LOGDIR=$(mktemp -d "$POST_WORK/P10_production.XXXXXXXX")
+
+echo "$LOGDIR" > "$POST_WORK/latest_P10_production.txt"
+
+echo "LOGDIR=$LOGDIR"
+
+echo "===== 3. Submit six production cycles ====="
+
+for cycle in "${cycles[@]}"; do
+    echo
+    echo "===== Submitting $cycle ====="
+
+    bash tests/submit_post.sh "$cycle" \
+        2>&1 | tee "$LOGDIR/$cycle.log"
+
+    grep -q "POST_UNIFIED_SUBMISSION_PASS $cycle" \
+        "$LOGDIR/$cycle.log"
+
+    echo "[SUBMITTED] $cycle"
+done
+
+echo "===== 4. Slurm job inventory ====="
+
+for cycle in "${cycles[@]}"; do
+    root=$(cat "$POST_WORK/latest_post_$cycle.txt")
+
+    echo
+    echo "===== $cycle ====="
+    cat "$root/jobs.tsv"
+done
+
+echo "===== 5. Current queue ====="
+
+squeue -u "$USER"
+
+echo "LOGDIR=$LOGDIR"
+echo "P10A_SIX_CYCLE_SUBMISSION_PASS"
+)

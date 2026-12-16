@@ -50,3 +50,31 @@ unset PYTHONPATH
     check "$cycle" "$root"
 
 echo "POST_SWATH_RUNTIME_PASS"
+
+#-----------------------------------------------------------------------
+# Publish validated products to COM.
+#-----------------------------------------------------------------------
+
+if [[ "${SENDCOM:?}" == YES ]]; then
+
+    : "${POST_COM_DIR:?POST_COM_DIR is required}"
+
+    (
+        cd "$HOMEwofs"
+        sha256sum --strict -c "$root/workflow_source.sha256"
+    )
+
+    test -s "$root/swath_inputs.json"
+    test -s "$root/swath_inventory.json"
+
+    "$WOFS_PYTHON" "$HOMEwofs/ush/post_swath.py" publish "$cycle" "$root"
+
+    test -s "$POST_COM_DIR/${cycle:0:8}/summary_files/${cycle:8:4}/swath_complete.json"
+
+    echo "POST_SWATH_INTEGRATED_PUBLICATION_PASS"
+
+else
+
+    echo "POST_SWATH_PUBLICATION_DISABLED"
+
+fi

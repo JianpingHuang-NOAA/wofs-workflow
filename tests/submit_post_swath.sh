@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export HOMEwofs=$(cd "$(dirname "$0")/../../.." && pwd -P)
+export HOMEwofs=$(cd "$(dirname "$0")/.." && pwd -P)
 
 cd "$HOMEwofs"
 
@@ -10,13 +10,23 @@ cycle=${1:?Usage: submit_post_swath.sh YYYYMMDDHHMM}
 [[ $# -eq 1 ]]
 [[ $cycle =~ ^[0-9]{10}(00|30)$ ]]
 
-publish=${POST_SWATH_PUBLISH:-NO}
 
-[[ $publish == YES || $publish == NO ]] || {
-    echo "POST_SWATH_PUBLISH must be YES or NO" >&2
-    exit 2
-}
+# Retain compatibility with the previous publication option.
 
+if [[ -n ${POST_SWATH_PUBLISH:-} ]]; then
+    if [[ -n ${SENDCOM:-} &&
+          "$SENDCOM" != "$POST_SWATH_PUBLISH" ]]; then
+        echo "[ERROR] Conflicting publication options" >&2
+        exit 2
+    fi
+    export SENDCOM="$POST_SWATH_PUBLISH"
+fi
+
+export SENDCOM="${SENDCOM:-YES}"
+export KEEPDATA="${KEEPDATA:-NO}"
+
+[[ "$SENDCOM" == YES || "$SENDCOM" == NO ]]
+[[ "$KEEPDATA" == YES || "$KEEPDATA" == NO ]]
 
 : "${POST_WORK:?}"
 : "${POST_COM_DIR:?}"
@@ -40,7 +50,29 @@ test "$(cat "$POST_INSTALL/POST_PIN")" = \
 
 source_dir="$POST_COM_DIR/${cycle:0:8}/summary_files/${cycle:8:4}"
 
-test -s "$source_dir/summary_complete.json"
+dependency_flags=()
+
+if [[ -n ${POST_DEPENDENCY_JOB:-} ]]; then
+
+    [[ "$POST_DEPENDENCY_JOB" =~ ^[0-9]+$ ]]
+
+    [[ "$SENDCOM" == YES ]]
+
+    dependency_flags=(
+        "--dependency=afterok:$POST_DEPENDENCY_JOB"
+        "--kill-on-invalid-dep=yes"
+    )
+
+    echo "UPSTREAM_JOB=$POST_DEPENDENCY_JOB"
+
+else
+
+    test -s "$source_dir/summary_complete.json"
+
+fi
+
+# Do not propagate submission-only dependency settings.
+unset POST_DEPENDENCY_JOB
 test -s parm/post/run_config.yaml
 
 mkdir -p "$POST_WORK"
@@ -58,13 +90,12 @@ printf '%s\n' "$POST_INSTALL" \
     > "$root/post_installation.txt"
 
 sha256sum \
+    ush/cleanup_post_data.sh \
     ush/post_swath.py \
     jobs/JWOFS_POST_SWATH \
     scripts/exwofs_post_swath.sh \
     workflow/shell/post/jwofs_post_swath.sh \
-    workflow/shell/post/submit_post_swath.sh \
     parm/post/run_config.yaml \
-    workflow/shell/post/submit_post_swath_publish.sh \
     ush/activate_post_python.sh \
     modulefiles/ursa_post.lua \
     versions/post.ver \
@@ -73,6 +104,7 @@ sha256sum \
 echo "RUN=$root"
 
 job=$(sbatch --parsable \
+    "${dependency_flags[@]}" \
     --account="${POST_SWATH_ACCOUNT:-${POST_ACCOUNT:-wofs}}" \
     --partition="${POST_SWATH_PARTITION:-${POST_PARTITION:-u1-compute}}" \
     --qos="${POST_SWATH_QOS:-${POST_QOS:-batch}}" \
@@ -80,7 +112,7 @@ job=$(sbatch --parsable \
     --ntasks=1 \
     --cpus-per-task="${POST_SWATH_CPUS:-8}" \
     --mem="${POST_SWATH_MEM:-32G}" \
-    --time="${POST_SWATH_TIME:-00:15:00}" \
+    --time="${POST_SWATH_TIME:-00:30:00}" \
     --export=ALL \
     --chdir="$root" \
     --job-name=post_swath \
@@ -96,37 +128,4 @@ echo "$job" > "$root/swath.id"
 echo "$root" > "$POST_WORK/latest_swath_$cycle.txt"
 
 echo "SWATH_JOB=$job"
-if [[ $publish == YES ]]; then
-
-    pub=$(sbatch --parsable \
-        --account="${POST_SWATH_ACCOUNT:-${POST_ACCOUNT:-wofs}}" \
-        --partition="${POST_SWATH_PARTITION:-${POST_PARTITION:-u1-compute}}" \
-        --qos="${POST_SWATH_QOS:-${POST_QOS:-batch}}" \
-        --nodes=1 \
-        --ntasks=1 \
-        --cpus-per-task="${POST_SWATH_PUBLISH_CPUS:-1}" \
-        --mem="${POST_SWATH_PUBLISH_MEM:-8G}" \
-        --time="${POST_SWATH_PUBLISH_TIME:-00:15:00}" \
-        --dependency="afterok:$job" \
-        --kill-on-invalid-dep=yes \
-        --export=ALL \
-        --chdir="$root" \
-        --job-name=post_swath_pub \
-        --output="$root/publish_%j.log" \
-        --error="$root/publish_%j.err" \
-        "$HOMEwofs/workflow/shell/post/jwofs_post_swath.sh" \
-        "$cycle" "$root" publish)
-
-    pub=${pub%%;*}
-
-    echo "$pub" > "$root/publish.id"
-
-    echo "PUBLISH_JOB=$pub"
-
-else
-
-    echo "POST_SWATH_PUBLICATION_DISABLED"
-
-fi
-
 echo "POST_SWATH_SUBMISSION_PASS"

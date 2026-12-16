@@ -1,13 +1,142 @@
-#!/usr/bin/env bash
+#!/bin/bash
+
 set -euo pipefail
-phase=$1 cycle=$2 root=$3
-cd "$root"
-if [[ $phase == hour ]]; then
-    export DATA="$root/hour${SLURM_ARRAY_TASK_ID:?}"
-    mkdir "$DATA"
-    cd "$DATA"
-    "$WOFS_PYTHON" "$HOMEwofs/ush/post_summary.py" prepare "$cycle" "$root"
-    exec bash "$HOMEwofs/scripts/exwofs_post_summary.sh" "$cycle" "$root"
-fi
-[[ $phase == final || $phase == compare || $phase == publish ]]
-exec "$WOFS_PYTHON" "$HOMEwofs/ush/post_summary.py" "$@"
+
+: "${HOMEwofs:?HOMEwofs must be exported}"
+: "${POST_ENV:?POST_ENV must be configured}"
+: "${POST_INSTALL:?POST_INSTALL must be configured}"
+
+export TZ=UTC
+
+: "${HOMEwofs:?HOMEwofs is required}"
+: "${WOFS_PYTHON:?WOFS_PYTHON is required}"
+
+phase=${1:?Processing phase required}
+cycle=${2:?Initialization required}
+root=${3:?Working directory required}
+
+[[ $# -eq 3 ]]
+[[ "$cycle" =~ ^[0-9]{10}(00|30)$ ]]
+[[ "$root" == /* ]]
+
+root=$(realpath -e "$root")
+
+export PDY="${cycle:0:8}"
+export cyc="${cycle:8:2}"
+
+# Validate POST runtime dependencies.
+
+[[ -x "$WOFS_PYTHON" ]] ||
+    { echo "[ERROR] Invalid WOFS_PYTHON" >&2; exit 1; }
+
+[[ -x "$POST_ENV/bin/python" ]] ||
+    { echo "[ERROR] Missing POST Python" >&2; exit 1; }
+
+[[ "$WOFS_PYTHON" -ef "$POST_ENV/bin/python" ]] ||
+    { echo "[ERROR] Python does not match POST_ENV" >&2; exit 1; }
+
+[[ -x "$POST_ENV/bin/ncks" ]] ||
+    { echo "[ERROR] Missing POST ncks" >&2; exit 1; }
+
+[[ -d "$POST_INSTALL" ]] ||
+    { echo "[ERROR] Invalid POST_INSTALL" >&2; exit 1; }
+
+
+export EXECwofs="$HOMEwofs/exec"
+export FIXwofs="$HOMEwofs/fix"
+export PARMwofs="$HOMEwofs/parm"
+export USHwofs="$HOMEwofs/ush"
+export SCRIPTwofs="$HOMEwofs/scripts"
+
+export SENDCOM="${SENDCOM:-YES}"
+export KEEPDATA="${KEEPDATA:-NO}"
+
+[[ "$SENDCOM" == YES || "$SENDCOM" == NO ]]
+[[ "$KEEPDATA" == YES || "$KEEPDATA" == NO ]]
+
+case "$phase" in
+    hour)
+        task=${SLURM_ARRAY_TASK_ID:?}
+        [[ "$task" =~ ^[0-9]+$ ]]
+        export DATA="$root/hour${task}"
+        mkdir "$DATA"
+        ;;
+    summary|final|compare|publish)
+        export DATA="$root"
+        ;;
+    *)
+        echo "[ERROR] Invalid SUMMARY phase: $phase" >&2
+        exit 1
+        ;;
+esac
+
+echo "===== WoFS ensemble SUMMARY ====="
+echo "CYCLE       : $cycle"
+echo "PHASE       : $phase"
+echo "DATA        : $DATA"
+echo "SENDCOM     : $SENDCOM"
+echo "KEEPDATA    : $KEEPDATA"
+echo "POST_COM_DIR: ${POST_COM_DIR:-Not configured}"
+
+cd "$DATA"
+
+case "$phase" in
+    hour)
+        "$WOFS_PYTHON" "$USHwofs/post_summary.py" \
+            prepare "$cycle" "$root"
+
+        bash "$SCRIPTwofs/exwofs_post_summary.sh" \
+            "$cycle" "$root"
+        ;;
+
+    summary)
+        "$WOFS_PYTHON" "$USHwofs/post_summary.py" \
+            final "$cycle" "$root"
+
+        if [[ -n ${POST_REFERENCE:-} &&
+              "$POST_REFERENCE" != off ]]; then
+            "$WOFS_PYTHON" "$USHwofs/post_summary.py" \
+                compare "$cycle" "$root"
+        fi
+
+        if [[ "$SENDCOM" == YES ]]; then
+            : "${POST_COM_DIR:?POST_COM_DIR is required}"
+
+            "$WOFS_PYTHON" "$USHwofs/post_summary.py" \
+                publish "$cycle" "$root"
+
+            test -s "$POST_COM_DIR/${cycle:0:8}/summary_files/${cycle:8:4}/summary_complete.json"
+
+            echo "POST_SUMMARY_INTEGRATED_PUBLICATION_PASS $cycle"
+
+            if [[ "$KEEPDATA" == NO ]]; then
+                bash "$USHwofs/cleanup_post_data.sh" summary "$cycle" "$root"
+            fi
+        fi
+        ;;
+
+    final|compare)
+        "$WOFS_PYTHON" "$USHwofs/post_summary.py" \
+            "$phase" "$cycle" "$root"
+        ;;
+
+    publish)
+        if [[ "$SENDCOM" == YES ]]; then
+
+            : "${POST_COM_DIR:?POST_COM_DIR is required}"
+
+            "$WOFS_PYTHON" "$USHwofs/post_summary.py" \
+                publish "$cycle" "$root"
+
+            if [[ "$KEEPDATA" == NO ]]; then
+                bash "$USHwofs/cleanup_post_data.sh" summary "$cycle" "$root"
+            fi
+
+        else
+            echo "[ERROR] Explicit publication requires SENDCOM=YES" >&2
+            exit 1
+        fi
+        ;;
+esac
+
+echo "[SUCCESS] POST_SUMMARY_${phase} $cycle"

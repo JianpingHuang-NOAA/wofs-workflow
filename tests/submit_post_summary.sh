@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export HOMEwofs=$(cd "$(dirname "$0")/../../.." && pwd -P)
+export HOMEwofs=$(cd "$(dirname "$0")/.." && pwd -P)
 cd "$HOMEwofs"
 cycle=${1:?Usage: submit_post_summary.sh YYYYMMDDHHMM}
 [[ $cycle =~ ^[0-9]{10}(00|30)$ ]] || exit 2
 hours=6
 if [[ $cycle == *30 ]]; then hours=3; fi
+
+export SENDCOM="${SENDCOM:-YES}"
+export KEEPDATA="${KEEPDATA:-NO}"
+
+[[ "$SENDCOM" == YES || "$SENDCOM" == NO ]]
+[[ "$KEEPDATA" == YES || "$KEEPDATA" == NO ]]
+
 : "${POST_WORK:?}" "${FCST_COM_DIR:?}"
+if [[ "$SENDCOM" == YES ]]; then
+    : "${POST_COM_DIR:?}"
+fi
 [[ $POST_WORK == /* && $FCST_COM_DIR == /* ]]
 if [[ -n ${POST_COM_DIR:-} ]]; then [[ $POST_COM_DIR == /* ]]; fi
 export POST_ENV="$HOMEwofs/python_env_post"
@@ -38,15 +48,12 @@ submit_stage() {
 }
 array=$(submit_stage hour --array=0-$((hours-1)) --cpus-per-task="${POST_CPUS:-16}" --mem="${POST_MEM:-192G}" --time="${POST_TIME:-00:30:00}")
 echo "ARRAY=$array"
-final=$(submit_stage final --dependency=afterok:$array --kill-on-invalid-dep=yes --cpus-per-task=1 --mem=8G --time=00:20:00)
-echo "FINAL=$final"
-cmpid=
-if [[ -n $POST_REFERENCE && $POST_REFERENCE != off ]]; then
-    cmpid=$(submit_stage compare --dependency=afterok:$final --kill-on-invalid-dep=yes --cpus-per-task=1 --mem=24G --time="${POST_TIME:-00:30:00}")
-    echo "COMPARE=$cmpid"
-fi
-if [[ -n ${POST_COM_DIR:-} ]]; then
-    pub=$(submit_stage publish --dependency=afterok:${cmpid:-$final} --kill-on-invalid-dep=yes --cpus-per-task=1 --mem=16G --time=00:30:00)
-    echo "PUBLISH=$pub"
-fi
+summary=$(submit_stage summary \
+    --dependency=afterok:$array \
+    --kill-on-invalid-dep=yes \
+    --cpus-per-task=1 \
+    --mem="${POST_SUMMARY_MEM:-24G}" \
+    --time="${POST_SUMMARY_TIME:-01:00:00}")
+
+echo "SUMMARY_JOB=$summary"
 echo "$root" > "$POST_WORK/latest_summary_$cycle.txt"

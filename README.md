@@ -174,3 +174,51 @@ numerical variable comparisons.
 See [WoFS swath postprocessing](docs/post_swath.md)
 for execution instructions, validation results and
 known limitations.
+
+## WEB postprocessing
+
+The NCO-style WEB workflow generates interactive
+web-viewer NetCDF products from validated ensemble
+summary and swath files.
+
+Integrated SUMMARY, SWATH and WEB processing passed
+nine-cycle CSP production acceptance on Ursa.
+
+The validation generated 2,040 NetCDF products and
+27 verified publication receipts across nine cycles.
+
+The final optimized workflow averaged approximately
+20 minutes for six-hour forecasts and 14 minutes
+19 seconds for three-hour forecasts.
+
+See [WoFS WEB postprocessing](docs/post_web.md)
+for execution instructions, validation results
+and known limitations.
+
+### Integrated POST workflow
+
+The operational launcher directory contains three jobs:
+
+- workflow/shell/post/jwofs_post_summary.sh
+- workflow/shell/post/jwofs_post_swath.sh
+- workflow/shell/post/jwofs_post_web.sh
+
+Developer submission and recovery controllers reside
+under tests/.
+
+For developer testing, configure POST_WORK, FCST_COM_DIR
+and POST_COM_DIR, then submit a new forecast cycle using:
+
+    SENDCOM=YES KEEPDATA=NO bash tests/submit_post.sh YYYYMMDDHHMM
+
+Use a fresh destination and submission workspace.
+
+The controller submits parallel hourly SUMMARY tasks,
+integrated SUMMARY publication, SWATH and WEB using
+Slurm dependencies.
+
+See [POST workflow integration and validation](docs/post_workflow_validation.md)
+for production results, resource configuration and limitations.
+
+Independent NCO scheduler initialization and operational
+acceptance remain subsequent integration activities.

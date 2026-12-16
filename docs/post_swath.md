@@ -31,55 +31,51 @@ The upstream scientific algorithms are preserved.
 - scripts/exwofs_post_swath.sh
 - ush/post_swath.py
 - workflow/shell/post/jwofs_post_swath.sh
-- workflow/shell/post/submit_post_swath.sh
-- workflow/shell/post/submit_post_swath_publish.sh
+- tests/submit_post_swath.sh
+- tests/submit_post_swath_publish.sh
 
 ## Execution on Ursa
 
 Configure HOMEwofs, POST_WORK and POST_COM_DIR.
 
-POST_COM_DIR must contain the validated ensemble
-summary files and summary_complete.json receipt.
+POST_COM_DIR must contain validated ensemble summary files
+and summary_complete.json before SWATH processing begins.
 
-Submit scientific processing:
+Submit integrated processing and publication:
 
-    bash workflow/shell/post/submit_post_swath.sh \
-        202611021930
+    SENDCOM=YES KEEPDATA=NO \
+        bash tests/submit_post_swath.sh 202611021930
 
-Enable optional COM publication:
+SENDCOM=YES is the default. Publication runs within the
+same SWATH job after successful scientific processing.
 
-    POST_SWATH_PUBLISH=YES \
-        bash workflow/shell/post/submit_post_swath.sh \
-        202611021930
+For scratch-only processing:
 
-Submit publication only for a compatible completed run:
+    SENDCOM=NO KEEPDATA=YES \
+        bash tests/submit_post_swath.sh 202611021930
 
-    bash workflow/shell/post/submit_post_swath_publish.sh \
+For publication recovery from a compatible completed
+scientific run with retained products:
+
+    bash tests/submit_post_swath_publish.sh \
         202611021930 /absolute/path/to/swath/run
 
-Publication is disabled by default.
-
-The dependent publication job uses a Slurm afterok
-dependency on the scientific processing job.
+The unified developer controller manages dependencies
+between SUMMARY, SWATH and WEB.
 
 ## Resource configuration
 
-Default scientific processing resources:
+Default integrated SWATH resources:
 
 - 8 CPUs
 - 32 GiB memory
-- 15-minute wall time
+- 30-minute wall time
 
-Initial publication resources:
+Standalone publication recovery defaults:
 
 - 1 CPU
-- 8 GiB memory
-- 15-minute wall time
-
-A 16 GiB publication allocation is recommended for
-subsequent testing until memory requirements are finalized.
-
-Set POST_SWATH_PUBLISH_MEM=16G to override the default.
+- 16 GiB memory
+- 30-minute wall time
 
 ## Publication and restart
 
@@ -148,8 +144,10 @@ Slurm execution times:
 This is development acceptance, not operational acceptance.
 
 Cross-node publication locking, actual process termination
-recovery, production ACL inheritance and integrated
-six-hour publication remain to be validated.
+recovery and production ACL inheritance remain to be validated.
+
+Integrated three-hour and six-hour publication passed the
+nine-cycle CSP production acceptance.
 
 Standalone publication restart has passed synthetic
 publication testing but not real-data controller testing.
@@ -171,5 +169,11 @@ does not independently establish physical correctness.
 The ensemble summary CTT fallback limitation remains
 documented in the summary validation documentation.
 
-Full POST integration, WEB products and operational
-portability testing remain separate development tasks.
+Integrated SUMMARY, SWATH and WEB processing passed
+the nine-cycle CSP production acceptance.
+
+Operational portability and full scheduler integration
+remain outstanding.
+
+See [integrated workflow validation](post_workflow_validation.md)
+for final inventory and runtime results.

@@ -1,0 +1,128 @@
+#!/bin/bash
+
+set -euo pipefail
+
+: "${HOMEwofs:?HOMEwofs must be exported}"
+
+
+export TZ=UTC
+
+: "${HOMEwofs:?HOMEwofs is required}"
+: "${WOFS_PYTHON:?WOFS_PYTHON is required}"
+: "${POST_COM_DIR:?POST_COM_DIR is required}"
+: "${POST_INSTALL:?POST_INSTALL is required}"
+: "${POST_ENV:?POST_ENV is required}"
+
+cycle=${1:?Initialization required}
+root=${2:?Working directory required}
+phase=${3:-run}
+
+[[ $# -eq 2 || $# -eq 3 ]]
+[[ "$cycle" =~ ^[0-9]{10}(00|30)$ ]]
+[[ "$root" == /* ]]
+[[ "$phase" == run || "$phase" == publish ]]
+
+root=$(realpath -e "$root")
+
+export PDY="${cycle:0:8}"
+export cyc="${cycle:8:2}"
+
+# Validate POST runtime dependencies.
+
+[[ -x "$WOFS_PYTHON" ]] ||
+    { echo "[ERROR] Invalid WOFS_PYTHON" >&2; exit 1; }
+
+[[ -x "$POST_ENV/bin/python" ]] ||
+    { echo "[ERROR] Missing POST Python" >&2; exit 1; }
+
+[[ "$WOFS_PYTHON" -ef "$POST_ENV/bin/python" ]] ||
+    { echo "[ERROR] Python does not match POST_ENV" >&2; exit 1; }
+
+[[ -x "$POST_ENV/bin/ncks" ]] ||
+    { echo "[ERROR] Missing POST ncks" >&2; exit 1; }
+
+[[ -d "$POST_INSTALL" ]] ||
+    { echo "[ERROR] Invalid POST_INSTALL" >&2; exit 1; }
+
+
+export EXECwofs="$HOMEwofs/exec"
+export FIXwofs="$HOMEwofs/fix"
+export PARMwofs="$HOMEwofs/parm"
+export USHwofs="$HOMEwofs/ush"
+export SCRIPTwofs="$HOMEwofs/scripts"
+
+export SENDCOM="${SENDCOM:-YES}"
+export KEEPDATA="${KEEPDATA:-NO}"
+
+[[ "$SENDCOM" == YES || "$SENDCOM" == NO ]]
+[[ "$KEEPDATA" == YES || "$KEEPDATA" == NO ]]
+
+export DATA="$root"
+
+echo "===== WoFS ensemble WEB ====="
+echo "CYCLE       : $cycle"
+echo "PHASE       : $phase"
+echo "DATA        : $DATA"
+echo "SENDCOM     : $SENDCOM"
+echo "KEEPDATA    : $KEEPDATA"
+echo "POST_COM_DIR: $POST_COM_DIR"
+
+cd "$HOMEwofs"
+
+test -s "$root/workflow_source.sha256"
+
+sha256sum --strict -c "$root/workflow_source.sha256"
+
+cmp "$PARMwofs/post/run_config.yaml" "$root/template.yaml"
+
+test "$(cat "$POST_INSTALL/POST_PIN")" = \
+    "$(git -C "$HOMEwofs/sorc/POST" rev-parse HEAD)"
+
+test "$(cat "$POST_INSTALL/POST_PREFIX")" = "$POST_ENV"
+
+test "$(cat "$root/post_installation.txt")" = "$POST_INSTALL"
+
+[[ $(command -v python) -ef "$WOFS_PYTHON" ]]
+
+echo "POST_WEB_SOURCE_MANIFEST_PASS"
+
+cd "$DATA"
+
+case "$phase" in
+
+    run)
+        echo "===== Prepare WoFS WEB inputs ====="
+
+        "$WOFS_PYTHON" "$USHwofs/post_web.py" \
+            prepare "$cycle" "$root"
+
+        bash "$SCRIPTwofs/exwofs_post_web.sh" \
+            "$cycle" "$root"
+
+        if [[ "$SENDCOM" == YES && "$KEEPDATA" == NO ]]; then
+            bash "$USHwofs/cleanup_post_data.sh" web "$cycle" "$root"
+        fi
+        ;;
+
+    publish)
+        if [[ "$SENDCOM" == YES ]]; then
+
+            test -s "$root/web_inputs.json"
+            test -s "$root/web_inventory.json"
+
+            "$WOFS_PYTHON" "$USHwofs/publish_post_web.py" \
+                "$cycle" "$root"
+
+            if [[ "$KEEPDATA" == NO ]]; then
+                bash "$USHwofs/cleanup_post_data.sh" web "$cycle" "$root"
+            fi
+
+        else
+            echo "[ERROR] Explicit publication requires SENDCOM=YES" >&2
+            exit 1
+        fi
+        ;;
+
+esac
+
+echo "[SUCCESS] POST_WEB_${phase} $cycle"
