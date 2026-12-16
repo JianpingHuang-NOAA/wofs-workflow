@@ -153,3 +153,24 @@ reference cloud-top temperature values, require further investigation.
 
 - [POST summary workflow](docs/post_summary.md)
 - [POST summary validation](docs/post_summary_validation.md)
+
+
+## Swath postprocessing
+
+The NCO-style swath workflow generates continuous SWT,
+30-minute and 60-minute discrete swath products from
+validated ensemble summary files.
+
+The workflow supports optional COM publication,
+checksum verification, non-overwrite protection,
+completion receipts and publication restart.
+
+Three-hour and six-hour scientific processing have
+passed development validation on Ursa. Integrated
+three-hour COM publication produced 71 bit-for-bit
+identical reference products and 923 identical
+numerical variable comparisons.
+
+See [WoFS swath postprocessing](docs/post_swath.md)
+for execution instructions, validation results and
+known limitations.

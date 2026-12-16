@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cycle=${1:?Initialization required}
+root=${2:?Working directory required}
+phase=${3:-run}
+
+[[ $# -eq 2 || $# -eq 3 ]]
+[[ $cycle =~ ^[0-9]{10}(00|30)$ ]]
+[[ $root == /* ]]
+[[ $phase == run || $phase == publish ]]
+
+: "${HOMEwofs:?}"
+: "${WOFS_PYTHON:?}"
+: "${POST_COM_DIR:?}"
+: "${POST_INSTALL:?}"
+: "${POST_ENV:?}"
+
+export DATA="$root"
+
+echo "===== Verify WoFS swath runtime source ====="
+
+cd "$HOMEwofs"
+
+test -s "$root/workflow_source.sha256"
+
+sha256sum --strict -c "$root/workflow_source.sha256"
+
+cmp parm/post/run_config.yaml "$root/template.yaml"
+
+test "$(cat "$POST_INSTALL/POST_PIN")" = \
+    0f3321f5039b481103dc3c96220cd70ff011fb9c
+
+test "$(cat "$POST_INSTALL/POST_PREFIX")" = "$POST_ENV"
+
+test "$(cat "$root/post_installation.txt")" = "$POST_INSTALL"
+
+[[ $(command -v python) -ef "$WOFS_PYTHON" ]]
+
+echo "POST_SWATH_SOURCE_MANIFEST_PASS"
+
+cd "$DATA"
+
+if [[ $phase == publish ]]; then
+
+    echo "===== Publish WoFS swath products ====="
+
+    test -s "$root/swath_inputs.json"
+    test -s "$root/swath_inventory.json"
+
+    exec "$WOFS_PYTHON" "$HOMEwofs/ush/post_swath.py" \
+        publish "$cycle" "$root"
+
+fi
+
+echo "===== Prepare WoFS swath inputs ====="
+
+"$WOFS_PYTHON" "$HOMEwofs/ush/post_swath.py" \
+    prepare "$cycle" "$root"
+
+exec bash "$HOMEwofs/scripts/exwofs_post_swath.sh" \
+    "$cycle" "$root"
