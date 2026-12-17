@@ -132,11 +132,11 @@ def main():
         "CDATE": cdate,
     }
 
-    dataroot = expand(paths["dataroot"], variables)
+    dataroot = str(Path(expand(paths['dataroot'], variables)))
 
     variables["DATAROOT"] = dataroot
 
-    comroot = expand(paths["comroot"], variables)
+    comroot = str(Path(expand(paths['comroot'], variables)))
 
     variables["COMROOT"] = comroot
 
