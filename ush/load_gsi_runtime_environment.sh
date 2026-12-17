@@ -50,7 +50,7 @@ export LD_LIBRARY_PATH="${NETCDF_FORTRAN}/lib:${NETCDF_C}/lib${LD_LIBRARY_PATH:+
 # WoFS runtime resources.
 #-----------------------------------------------------------------------
 
-export EXECwofs="$HOMEwofs/exec"
+export EXECwofs="${EXECwofs:-$HOMEwofs/exec}"
 
 export FIXwofs="$HOMEwofs/fix"
 
