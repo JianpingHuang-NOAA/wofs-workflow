@@ -85,14 +85,14 @@ For forecast execution the required executables are `exec/wrf.exe` and `exec/upd
 ```bash
 bash sorc/install_wofs_python.sh
 export WOFS_PYTHON="$HOMEwofs/python_env/bin/python3"
-test -x "$WOFS_PYTHON"
+test -x "$WOFS_PYTHON" && echo "PASS" || echo "FAIL"
 
 # Configure approved FIX source paths as explained in the DA guide.
 bash sorc/install_fix.sh
 
-test -x exec/wrf.exe
-test -x exec/update_wrf_bc.exe
-test -s fix/WRF/run/LANDUSE.TBL
+test -x exec/wrf.exe && echo "PASS" || echo "FAIL"
+test -x exec/update_wrf_bc.exe && echo "PASS" || echo "FAIL"
+test -s fix/WRF/run/LANDUSE.TBL && echo "PASS" || echo "FAIL"
 
 "$WOFS_PYTHON" -c 'import numpy, netCDF4; print(numpy.__version__, netCDF4.__version__)'
 "$WOFS_PYTHON" tests/check_forecast_config.py
@@ -140,7 +140,7 @@ Wait for the domain worker to complete successfully. Inspect the generated confi
 ```bash
 export COM_CASE="$COMROOT/wofs.$PDY/$cyc/$region"
 export SOURCE_CFG="$COM_CASE/realtime.cfg.$PDY.$region"
-test -s "$SOURCE_CFG"
+test -s "$SOURCE_CFG" && echo "PASS" || echo "FAIL"
 ```
 
 ### 4.3 Required inputs
@@ -172,8 +172,8 @@ Set the following two paths to the accessible, matching input directories agreed
 export DA_INPUT="/path/to/validated/DA"
 export BC_INPUT="/path/to/validated/REAL/BC"
 
-test -d "$DA_INPUT"
-test -d "$BC_INPUT"
+test -d "$DA_INPUT" && echo "PASS" || echo "FAIL"
+test -d "$BC_INPUT" && echo "PASS" || echo "FAIL"
 
 export REVIEW=$(mktemp -d "$DATAROOT/forecast_review.XXXXXXXX")
 export CFG="$REVIEW/realtime.cfg.20261102.CSP.review"
@@ -274,23 +274,23 @@ settings=$("$WOFS_PYTHON" ush/read_da_runtime_config.py "$CFG" \
 eval "$settings"
 
 for CYCLE in 202611021700 202611021730; do
-    test -s "$DA_COM_DIR/$CYCLE/ENKF/analysis_candidate.json"
-    test -s "$DA_COM_DIR/$CYCLE/STATE/state_complete.json"
+    test -s "$DA_COM_DIR/$CYCLE/ENKF/analysis_candidate.json" && echo "PASS" || echo "FAIL"
+    test -s "$DA_COM_DIR/$CYCLE/STATE/state_complete.json" && echo "PASS" || echo "FAIL"
     for m in $(seq 1 36); do
-        test -s "$DA_COM_DIR/$CYCLE/ENKF/wrfinput_d01.$m"
-        test -s "parm/wrf/namelists.WOFS.fcst/namelist.input.member$m"
+        test -s "$DA_COM_DIR/$CYCLE/ENKF/wrfinput_d01.$m" && echo "PASS" || echo "FAIL"
+        test -s "parm/wrf/namelists.WOFS.fcst/namelist.input.member$m" && echo "PASS" || echo "FAIL"
     done
-    test ! -e "$FCST_COM_DIR/$CYCLE"
+    test ! -e "$FCST_COM_DIR/$CYCLE" && echo "PASS" || echo "FAIL"
 done
 
 for m in $(seq -w 1 18); do
-    test -s "$REAL_BC_COM_DIR/mem$m/wrfbdy_d01"
+    test -s "$REAL_BC_COM_DIR/mem$m/wrfbdy_d01" && echo "PASS" || echo "FAIL"
 done
 
 export WRF_FORECAST_TEMPLATE_DIR="$HOMEwofs/parm/wrf/namelists.WOFS.fcst"
 export WRF_FORECAST_VARS="$HOMEwofs/parm/wrf/forecast_vars_d01.txt"
 export WRF_FORECAST_BC_NML="$HOMEwofs/parm/wrf_bc/input.nml.conv1"
-test -s "$WRF_FORECAST_BC_NML"
+test -s "$WRF_FORECAST_BC_NML" && echo "PASS" || echo "FAIL"
 sha256sum "$WRF_FORECAST_BC_NML"
 
 export WRF_FORECAST_DEVELOPMENT=NO
