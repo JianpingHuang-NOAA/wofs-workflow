@@ -142,7 +142,7 @@
  mosaic_soil                         = 1
  fractional_seaice                   = 0,
  seaice_threshold                    = 271.4
- aer_opt                             = 0,
+ aer_opt                             = 3,
  prec_acc_dt                         = 15.
  /
  &fdda
