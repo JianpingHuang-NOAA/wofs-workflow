@@ -363,14 +363,14 @@ FINAL_EXEC="$HOMEwofs/exec"
 
 STAGED_EXEC="$BUILD_ROOT/install_exec"
 
-BACKUP="$BUILD_ROOT/exec_backup"
+BACKUP="$BUILD_ROOT/exec_backup_${SLURM_JOB_ID}"
 
 mkdir -p "$STAGED_EXEC" "$BACKUP" "$FINAL_EXEC"
 
 # Install WRF/WPS into staging first.
 
 EXECwofs="$STAGED_EXEC" \
-BACKUP_DIR="$BUILD_ROOT/wrf_wps_install_backup" \
+BACKUP_DIR="$BUILD_ROOT/wrf_wps_install_backup_${SLURM_JOB_ID}" \
     bash "$HOMEwofs/sorc/install_wrf_wps.sh"
 
 # Stage UPP and internal averaging utility.
