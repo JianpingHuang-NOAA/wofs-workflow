@@ -49,6 +49,6 @@ PY
 logs="$FCST_COM_DIR/logs/$cycle"
 mkdir -p "$logs"
 sbatch --parsable "${args[@]}" --array="$array" --export=ALL \
-  --account="${DA_ACCOUNT:-wofs}" --partition="${DA_PARTITION:-u1-compute}" --qos="${DA_QOS:-debug}" \
+  --account="${DA_ACCOUNT:-wofs}" --partition="${DA_PARTITION:-u1-compute}" --qos="${DA_QOS:-batch}" \
   --output="$logs/%A_%a.out" --error="$logs/%A_%a.err" \
   "$HOMEwofs/workflow/shell/forecast/jwofs_wrf_forecast.sh" "$config" "$cycle"

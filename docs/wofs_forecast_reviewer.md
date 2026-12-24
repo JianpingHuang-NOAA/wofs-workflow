@@ -41,9 +41,11 @@ All times are UTC. An hourly initialization runs for six hours, and a half-hour 
 | Forecast templates | `parm/wrf/namelists.WOFS.fcst/` |
 | Forecast variable selection | `parm/wrf/forecast_vars_d01.txt` |
 | Verified forecast boundary namelist for this case | `parm/wrf_bc/input.nml.conv1` |
-| Unit tests | `tests/check_forecast_config.py` |
+| Configuration tests | `tests/check_forecast_config.py` |
+| Boundary coverage tests | `tests/check_wrf_state.py` |
+| Publication tests | `tests/check_publish_wrf_forecast.py` |
 
-The 36 forecast templates and variable-selection file are intentionally preserved byte-for-byte, including inherited whitespace. See [forecast scientific validation](wofs_forecast_scientific_validation.md) for detailed results.
+The 36 member-specific forecast templates and variable-selection file are retained. The cycling and forecast templates incorporate the reviewed radiation and aerosol settings (`ra_lw_physics=4`, `ra_sw_physics=4`, and `aer_opt=3`). Runtime-specific settings are applied by the namelist generator. See [forecast scientific validation](wofs_forecast_scientific_validation.md) for detailed results.
 
 ## 3. Reviewer checkout and installation
 
@@ -96,9 +98,11 @@ test -s fix/WRF/run/LANDUSE.TBL && echo "PASS" || echo "FAIL"
 
 "$WOFS_PYTHON" -c 'import numpy, netCDF4; print(numpy.__version__, netCDF4.__version__)'
 "$WOFS_PYTHON" tests/check_forecast_config.py
+"$WOFS_PYTHON" tests/check_wrf_state.py
+"$WOFS_PYTHON" tests/check_publish_wrf_forecast.py
 ```
 
-Expected: 7 tests pass. The FIX installer may require site-specific WPS/CRTM source paths; follow [GSI/EnKF installation](gsi_enkf_da_cycling.md) and [Python runtime](wofs_python_runtime.md). The runtime loader uses the pinned Ursa module stack. Do not commit installed binaries, FIX datasets or the Python environment.
+Expected: 35 regression tests pass (9 configuration, 12 boundary coverage, and 14 publication tests). The FIX installer may require site-specific WPS/CRTM source paths; follow [GSI/EnKF installation](gsi_enkf_da_cycling.md) and [Python runtime](wofs_python_runtime.md). The runtime loader uses the pinned Ursa module stack. Do not commit installed binaries, FIX datasets or the Python environment.
 
 ## 4. DOMAIN_SETUP and retrospective inputs
 
@@ -178,7 +182,7 @@ test -d "$BC_INPUT" && echo "PASS" || echo "FAIL"
 export REVIEW=$(mktemp -d "$DATAROOT/forecast_review.XXXXXXXX")
 export CFG="$REVIEW/realtime.cfg.20261102.CSP.review"
 
-# Use 30 minutes only with the debug QOS, after checking its limit.
+# Use the default 30-minute forecast walltime.
 # This edits a new review copy, not the generated source configuration.
 "$WOFS_PYTHON" - <<'PY'
 import os
@@ -239,10 +243,10 @@ Expected schedule for the 15 UTC CSP case: 49 DA cycles, 21 forecast initializat
 | Overnight 3 hours | Nov 2 2330 | Nov 3 0230 | 72 | 1 |
 | Final 6 hours | Nov 3 0300 | Nov 3 0900 | 128 | 1 |
 
-Reference allocation: one CPU per rank and 2 GB per CPU. The centralized forecast walltime is one hour; the completed Ursa debug runs used a 30-minute review override. Verify the site/account QOS limit and available quota before running:
+Reference allocation: one CPU per rank and 2 GB per CPU. The default forecast walltime is 30 minutes and the default forecast QOS is batch. The QOS can be overridden through DA_QOS. Recent completed CSP forecast jobs used batch QOS with a 30-minute walltime. Verify the site/account QOS limit and available quota before running:
 
 ```bash
-sacctmgr show qos debug format=Name,MaxWall
+sacctmgr show qos format=Name,MaxWall
 df -h "$REVIEW"
 ```
 
@@ -262,7 +266,7 @@ run_wofs_forecast.sh
           -> publish_wrf_forecast.py
 ```
 
-The launcher submits one initialization at a time, after its analysis/state receipts exist. It does not automatically wait for later DA cycles. Each member uses a unique DATA directory with private IC and BC copies. The boundary update modifies the private boundary file, not the source. Publication uses a staged directory and a lock, and refuses to overwrite an existing completed member. The all-member receipt is published after all configured forecast members have been published.
+The launcher submits one initialization at a time, after its analysis/state receipts exist. It does not automatically wait for later DA cycles. Each member uses a unique DATA directory with private IC and BC copies. The boundary update modifies the private boundary file, not the source. Publication uses a staged directory and a lock, and refuses to overwrite an existing completed member. The publisher requires exactly two single-record wrfout history files at the initialization and terminal times, and one wrfwof record at every five-minute output time, including both endpoints. Missing, duplicate, unexpected, or out-of-range records are rejected. The all-member receipt is published after all configured forecast members have been published.
 
 ## 7. Reviewer execution on Ursa
 
@@ -296,10 +300,10 @@ sha256sum "$WRF_FORECAST_BC_NML"
 export WRF_FORECAST_DEVELOPMENT=NO
 export WRF_ALLOW_ANALYSIS_CANDIDATE=YES
 export KEEPDATA=NO
-export DA_ACCOUNT=wofs DA_PARTITION=u1-compute DA_QOS=debug
+export DA_ACCOUNT=wofs DA_PARTITION=u1-compute DA_QOS=batch
 ```
 
-The tracked input.nml.conv1 was byte-verified against the historical forecast boundary-update namelist for this case (SHA-256: `f493c3f7af7e8b89b59ac3f071ff6afa800bc42a152c5a60ecffa827a947f3e0`). Verify this before comparing with the legacy reference. The explicit analysis-candidate flag permits development execution; it is not scientific or operational approval. KEEPDATA=NO removes private DATA only after successful publication; use YES for a targeted debugging experiment.
+The original input.nml.conv1 in commit dddc851 was byte-verified against the historical forecast boundary-update namelist for this case (SHA-256: `f493c3f7af7e8b89b59ac3f071ff6afa800bc42a152c5a60ecffa827a947f3e0`). Commit 993a114 subsequently changed indentation without changing namelist parameter values. The current tracked version has SHA-256: `f66a01d809bf4fe285cacb55254b53198231ca2841e311d12ba19a96ac43305e`. The original checksum was also recovered from archived F11, F13, F21, and R10 forecast experiment files. Use the appropriate checksum when verifying historical or current repository provenance. The explicit analysis-candidate flag permits development execution; it is not scientific or operational approval. KEEPDATA=NO removes private DATA only after successful publication; use YES for a targeted debugging experiment.
 
 ### 7.2 Optional smoke test
 
@@ -423,9 +427,11 @@ The aggregate receipt's scientific_validation_complete flag is not an assertion 
 ## 9. Scientific reproducibility and review scope
 
 The operational default uses 36 cycling members and 18 free
-forecast members. The completed development validation below
-used the expanded 36-member forecast configuration. These
-historical results are retained for reproducibility.
+forecast members. The initial development validation used the expanded 36-member
+forecast configuration. These historical results are retained
+for reproducibility. The subsequent F17 experiment validated
+the default 18-member forecast configuration against the
+corresponding members of the previous converted experiment.
 
 
 
@@ -443,7 +449,12 @@ For a controlled binary comparison, hold the analysis, boundary files, WRF/BC-up
 | Cross-midnight namelists | 324 |
 | Selected overnight integrations using archived legacy analyses | 4/4; 264 products |
 | Ensemble probability independent statistical checks | 864/864 |
-| Forecast configuration unit tests | 7/7 |
+| Forecast configuration regression tests | 9/9 |
+| Boundary temporal coverage regression tests | 12/12 |
+| Forecast publication regression tests | 14/14 |
+| F17 default 18-member forecast execution | 36/36 integrations; 2052/2052 files |
+| F17 whole-file comparison against previous converted 36-member experiment | 1981/2052 byte-identical |
+| F17 variable comparisons in 71 byte-different files | 5822/5822 identical |
 
 The historical comparison was a controlled member-1 experiment, not an assertion of binary identity of all 36 members against the legacy 18-member archive. The overnight integration tests used archived legacy initial analyses, not newly produced overnight converted DA analyses.
 

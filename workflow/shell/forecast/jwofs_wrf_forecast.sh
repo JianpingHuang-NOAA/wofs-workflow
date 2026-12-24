@@ -2,12 +2,12 @@
 #SBATCH --job-name=wofs_wrf_forecast
 #SBATCH --account=wofs
 #SBATCH --partition=u1-compute
-#SBATCH --qos=debug
+#SBATCH --qos=batch
 #SBATCH --nodes=1
 #SBATCH --ntasks=128
 #SBATCH --cpus-per-task=1
 #SBATCH --mem-per-cpu=2G
-#SBATCH --time=01:00:00
+#SBATCH --time=00:30:00
 
 #=======================================================================
 # Script: jwofs_wrf_forecast.sh
@@ -108,7 +108,7 @@ done
 #-----------------------------------------------------------------------
 
 echo "=================================================="
-echo "JWOFS WRF CYCLING SLURM LAUNCHER"
+echo "JWOFS WRF FORECAST SLURM LAUNCHER"
 echo "=================================================="
 echo "Job ID:       $SLURM_JOB_ID"
 echo "Array task:   $MEMBER"

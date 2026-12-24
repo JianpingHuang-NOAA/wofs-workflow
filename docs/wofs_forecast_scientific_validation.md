@@ -355,8 +355,12 @@ diversity while maintaining generally consistent
 neighborhood probability guidance.
 
 These results support retaining the corrected
-boundary-condition update procedure and the 36-member
-forecast configuration.
+boundary-condition update procedure and the capability
+to configure expanded 36-member forecast experiments.
+The default forecast ensemble size is 18 members,
+consistent with CB-WoFS, while the DA ensemble retains
+36 members. The ensemble-size consistency experiment
+is documented in Section 17.
 
 ## 13. Limitations and remaining validation
 
@@ -502,7 +506,8 @@ No standard COM boundary-condition files were overwritten.
 
 The forecast component has demonstrated:
 
-- Configurable 36-member ensemble forecasts.
+- Configurable forecast ensemble sizes, with 18 members
+  by default and optional 36-member experiments.
 - Successful full-ensemble six-hour and three-hour runs.
 - Controlled binary reproducibility for selected members.
 - Exact historical numerical reproducibility for a
@@ -522,105 +527,7 @@ standard COM and validation WPS/REAL products.
 These remaining system integration activities are
 distinct from the completed forecast component tests.
 
-## F17 — Operational 18-member forecast validation
-
-The default forecast ensemble size was restored to 18 members
-to maintain consistency with CB-WoFS while preserving the
-36-member data assimilation ensemble.
-
-The first 18 EnKF analysis members were used for forecasting
-with their corresponding physics templates and REAL boundary
-condition members.
-
-The optional 36-member forecast configuration remains supported.
-
-### Experimental configuration
-
-| Parameter | Value |
-|---|---|
-| Case | 20261102 |
-| Domain | CSP |
-| Platform | NOAA Ursa |
-| DA cycling members | 36 |
-| Forecast members | 18 |
-| Boundary members | 18 |
-| Forecast initializations | 1700 and 1730 UTC |
-| Forecast durations | 6 and 3 hours |
-| MPI tasks per member | 128 and 72 |
-
-### Execution acceptance
-
-| Initialization | Successful members | Forecast products |
-|---|---:|---:|
-| 1700 UTC | 18/18 | 1350 |
-| 1730 UTC | 18/18 | 702 |
-| Total | 36/36 | 2052 |
-
-Both initializations produced complete aggregate forecast
-receipts.
-
-### F17B — Byte-level reproducibility
-
-The 18-member forecasts were compared against the corresponding
-first 18 members of the original 36-member forecast experiment,
-using the previously validated E4 analyses and E3 boundary
-condition inputs.
-
-| Metric | Result |
-|---|---:|
-| Files compared | 2052 |
-| Byte-identical files | 1981 |
-| Files with byte differences | 71 |
-| Byte-identical percentage | 96.54% |
-| Comparison read errors | 0 |
-
-All 71 differences occurred in member 18 of the 1700 UTC
-six-hour forecast.
-
-### F17C — NetCDF numerical reproducibility
-
-All 71 differing files underwent variable-level and attribute
-comparison.
-
-| Metric | Result |
-|---|---:|
-| NetCDF files examined | 71 |
-| Variable comparisons | 5822 |
-| Identical variable values | 5822 |
-| Different variable values | 0 |
-| XTIME.description differences | 71 |
-| XTIME.units differences | 71 |
-
-The differences were confined to the XTIME description
-and units attributes. All compared variable values,
-including the numerical time coordinates, were identical.
-
-The metadata differences involved the following strings:
-
-- minutes since 0000-00-00 00:00:00
-- minutes since 0000-00-00 00:**:00
-
-The invalid time origins require separate investigation
-for downstream NetCDF time interpretation.
-
-### Conclusion
-
-For the tested CSP case and both forecast initializations,
-reducing the forecast ensemble from 36 to 18 members preserved
-all compared numerical forecast fields for members 1 through 18.
-
-The workflow retains independent DA and forecast ensemble
-configuration and supports expanded forecast experiments.
-
-### Validation provenance
-
-| Experiment | Slurm job |
-|---|---|
-| Six-hour forecast | 29099562 |
-| Three-hour forecast | 29099665 |
-| Parallel byte comparison | 29102312 |
-
-## F17 — CB-WoFS 18-member forecast validation
+## 17. F17 — Default 18-member forecast consistency validation
 
 ### Configuration
 
@@ -641,6 +548,11 @@ ensemble configuration.
 
 The first 18 analysis members were used to initialize the forecasts.
 The 36-member data assimilation configuration was retained.
+
+The experiment used the previously validated E4 analyses and E3
+boundary-condition inputs. Its comparison baseline was the first
+18 members of the previous converted 36-member forecast experiment,
+not the historical CB-WoFS forecast archive.
 
 ### F17A — Forecast execution
 
@@ -672,6 +584,7 @@ Parallel comparison Slurm array job 29102312 was used.
 |---|---:|
 | Total files compared | 2052 |
 | Byte-identical files | 1981 |
+| Byte-identical percentage | 96.54% |
 | Files requiring numerical comparison | 71 |
 | Missing files or comparison issues | 0 |
 
@@ -717,3 +630,36 @@ sizes and all 36 member-specific forecast templates are retained.
 
 Full-file bitwise reproducibility remains subject to the documented
 XTIME metadata exception.
+
+These results establish forecast ensemble-size consistency for the
+tested case and input configuration. They do not establish full
+end-to-end numerical equivalence to CB-WoFS.
+
+## 18. Forecast workflow regression validation
+
+The forecast workflow regression suite was executed on NOAA Ursa
+on December 24, 2026, using Python 3.11.12, NumPy 2.2.5,
+and NetCDF4 1.7.4.
+
+| Regression component | Result |
+|---|---:|
+| Forecast configuration | 9/9 |
+| Boundary temporal coverage | 12/12 |
+| Forecast publication | 14/14 |
+| Total | 35/35 |
+
+The publication tests use synthetic WRF-compatible NetCDF files
+to verify complete three-hour and six-hour forecasts, missing and
+duplicate history records, unexpected history records, missing and
+duplicate five-minute output records, out-of-range timestamps,
+cross-midnight forecasts, ensemble completion receipts, and
+protection against overwriting published members.
+
+The default forecast walltime was aligned to 30 minutes in both
+the centralized configuration and the Slurm launcher. The default
+forecast QOS was changed to batch, with the existing DA_QOS
+override retained.
+
+These regression results establish functional behavior for the
+tested interfaces. They do not constitute additional meteorological
+forecast integrations or scientific equivalence tests.
