@@ -128,6 +128,7 @@
  sf_urban_physics                    = 0,
  mp_zero_out                         = 2,
  mp_zero_out_thresh                  = 1.e-10,
+ aer_opt                             = 3,
  use_aero_icbc                       = .false.,
  use_rap_aero_icbc                   = .false.,
  maxiens                             = 1,
@@ -142,7 +143,6 @@
  mosaic_soil                         = 1
  fractional_seaice                   = 0,
  seaice_threshold                    = 271.4
- aer_opt                             = 3,
  prec_acc_dt                         = 15.
  /
  &fdda
