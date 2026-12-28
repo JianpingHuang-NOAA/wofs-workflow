@@ -58,7 +58,7 @@ post_mode: after                     # after = all forecast files exist first; r
 # FORECAST OUTPUT SETTINGS
 # ------------------------
 dt : 5                               # output file timestep in minutes
-nt : 72                              # number of output times after init (forecast length = nt x dt)
+nt : 72                              # number of output times after init for :00 initializations (forecast length = nt x dt)
 nt_half_hour : 36                    # number of output times after init for :30 initializations (forecast length = nt_half_hour x dt)
 
 
