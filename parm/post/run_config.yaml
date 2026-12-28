@@ -18,10 +18,11 @@ grid_dx : 3                          # horizontal grid spacing (km)
 
 rundate : 'YYYYMMDD'                 # case date
 date_ext : ''                        # optional suffix added to date folder to distinguish runs (e.g., <rundate>_sedom)
-first_hour : 0  # NCO: rundate is the actual UTC initialization date
+first_hour : 0                       # NCO: rundate is the actual UTC initialization date
 
-process_times : [ '1700', '1800', '1900', '2000', '2100', '2200',     # initialization times (HHMM) to process
-                  '2300', '0000', '0100', '0200', '0300' ]
+process_times : [ '1700', '1730', '1800', '1830', '1900', '1930', '2000', '2030',    # initialization times (HHMM) to process
+                  '2100', '2130', '2200', '2230', '2300', '2330', '0000', '0030', 
+                  '0100', '0130', '0200', '0230', '0300' ]
 
 # =================================================================================================================================
 
@@ -58,6 +59,7 @@ post_mode: after                     # after = all forecast files exist first; r
 # ------------------------
 dt : 5                               # output file timestep in minutes
 nt : 72                              # number of output times after init (forecast length = nt x dt)
+nt_half_hour : 36                    # number of output times after init for :30 initializations (forecast length = nt_half_hour x dt)
 
 
 # PARALLELISM
@@ -80,6 +82,8 @@ ninit: auto                          # init times run at once (post_mode after o
 
 file_prefix: wrfwof_d01                  # prefix of model output files
 member_prefix: null                      # member folder prefix, e.g. 'ENS_MEM_' or 'mem'; null -> auto-detect ENS_MEM_N / memNNN / memN
+n_members: null                          # use only the first N members (by member number); null -> every member folder found
+
 fcstpath: /path/to/FCST/                 # directory with the ens member folders (ENS_MEM_N / memNNN / memN) for each init
 
 domainpath: /path/to/POST/               # geo_em.d01.nc for the domain map [plot only]: a .nc file path, or a folder
