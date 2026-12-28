@@ -45,7 +45,7 @@ source "$HOMEwofs/ush/activate_post_python.sh" --bootstrap
 
 lock="$HOMEwofs/sorc/requirements_post_ursa_linux64.lock"
 src="$HOMEwofs/sorc/POST"
-pin=0f3321f5039b481103dc3c96220cd70ff011fb9c
+pin=da5ed6b9e71a21d22389e4ff91dcd23d98968b21
 
 [[ -s "$lock" ]] || die "Missing Conda lock file: $lock"
 

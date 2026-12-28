@@ -10,6 +10,10 @@ export FCST_COM_DIR=/scratch3/NCEPDEV/stmp/$USER/com/wofs/v1.0/wofs.20261102/15/
 
 export POST_COM_DIR=/scratch3/NCEPDEV/stmp/$USER/com/wofs/v1.0/wofs.20261102/15/CSP/POST
 
+export PLOT_GEO="${POST_COM_DIR%/POST}/WPS/GEOGRID/geo_em.d01.nc"
+
+export PLOT_FAMILIES=domain,timestep,member,paintball,swath,severe,hourly,qpf
+
 export SENDCOM=YES
 export KEEPDATA=NO
 export POST_REFERENCE=off
@@ -46,6 +50,7 @@ test -x tests/submit_post.sh
 
 test -d "$FCST_COM_DIR"
 test -d "$POST_COM_DIR"
+test -s "$PLOT_GEO"
 test -d "$POST_WORK"
 
 for cycle in "${cycles[@]}"; do

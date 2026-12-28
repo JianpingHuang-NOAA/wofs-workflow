@@ -34,6 +34,10 @@ cd "$HOMEwofs"
 : "${POST_WORK:?POST_WORK is required}"
 : "${FCST_COM_DIR:?FCST_COM_DIR is required}"
 : "${POST_COM_DIR:?POST_COM_DIR is required}"
+: "${PLOT_GEO:?PLOT_GEO is required}"
+
+export PLOT_GEO
+test -s "$PLOT_GEO" || die "Missing GEOGRID file"
 
 [[ "$POST_WORK" == /* ]]
 [[ "$FCST_COM_DIR" == /* ]]
@@ -64,11 +68,11 @@ controller="$HOMEwofs/tests"
 test -s "$FCST_COM_DIR/$cycle/forecast_complete.json" ||
     die "Missing forecast completion receipt"
 
-for stage in summary swath web; do
+for stage in summary swath web plotting; do
     test -x "$controller/submit_post_${stage}.sh"
 done
 
-mkdir -p "$POST_WORK"
+mkdir -p "$POST_WORK" "$POST_COM_DIR"
 
 #-----------------------------------------------------------------------
 # 2. Prevent duplicate or conflicting submissions.
@@ -168,7 +172,49 @@ web_job=$(get_job_id WEB_JOB \
 printf '%s\n' "$web_job" > "$root/web.id"
 
 #-----------------------------------------------------------------------
-# 6. Record successful submission.
+# 6. Submit PLOTTING independently of WEB.
+#-----------------------------------------------------------------------
+
+POST_DEPENDENCY_JOB="$swath_job" \
+    bash "$controller/submit_post_plotting.sh" "$cycle" \
+    | tee "$root/plotting_submission.log"
+
+plotting_job=$(get_job_id PLOTTING_JOB \
+    "$root/plotting_submission.log")
+
+printf '%s\n' "$plotting_job" > "$root/plotting.id"
+
+#-----------------------------------------------------------------------
+# 7. Wait for both terminal POST jobs.
+#-----------------------------------------------------------------------
+
+final_result=$(sbatch \
+    --parsable \
+    --job-name=wofs_post_complete \
+    --account=wofs \
+    --partition=u1-compute \
+    --qos=batch \
+    --nodes=1 \
+    --ntasks=1 \
+    --cpus-per-task=1 \
+    --mem=1G \
+    --time=00:05:00 \
+    --dependency="afterok:${web_job}:${plotting_job}" \
+    --kill-on-invalid-dep=yes \
+    --output="$root/final_%j.log" \
+    --error="$root/final_%j.err" \
+    --wrap='echo WOFS_POST_ALL_STAGES_COMPLETE')
+
+final_job="${final_result%%;*}"
+
+[[ "$final_job" =~ ^[0-9]+$ ]] ||
+    die "Invalid final job ID: $final_result"
+
+printf '%s\n' "$final_job" > "$root/final.id"
+
+
+#-----------------------------------------------------------------------
+# 8. Record successful submission.
 #-----------------------------------------------------------------------
 
 printf 'STAGE\tJOB_ID\n' > "$root/jobs.tsv"
@@ -182,6 +228,12 @@ printf 'SWATH\t%s\n' "$swath_job" \
 printf 'WEB\t%s\n' "$web_job" \
     >> "$root/jobs.tsv"
 
+printf 'PLOTTING\t%s\n' "$plotting_job" \
+    >> "$root/jobs.tsv"
+
+printf 'FINAL\t%s\n' "$final_job" \
+    >> "$root/jobs.tsv"
+
 echo "SUBMITTED" > "$root/status.txt"
 
 trap - ERR
@@ -190,5 +242,6 @@ echo
 cat "$root/jobs.tsv"
 
 echo "RUN=$root"
-echo "FINAL_JOB=$web_job"
+echo "PLOTTING_JOB=$plotting_job"
+echo "FINAL_JOB=$final_job"
 echo "POST_UNIFIED_SUBMISSION_PASS $cycle"

@@ -13,7 +13,7 @@ root=${3:?POST run directory required}
 : "${POST_WORK:?POST_WORK is required}"
 : "${POST_COM_DIR:?POST_COM_DIR is required}"
 
-[[ "$stage" =~ ^(summary|swath|web)$ ]]
+[[ "$stage" =~ ^(summary|swath|web|plotting)$ ]]
 [[ "$cycle" =~ ^[0-9]{10}(00|30)$ ]]
 
 if [[ "${SENDCOM:-NO}" != YES ||
@@ -37,13 +37,24 @@ com=$(realpath -e "$POST_COM_DIR")
 [[ "$root/" != "$com/"* ]]
 [[ "$com/" != "$root/"* ]]
 
-receipt="$com/${cycle:0:8}/summary_files/${cycle:8:4}/${stage}_complete.json"
+if [[ "$stage" == plotting ]]; then
+    receipt="$com/${cycle:0:8}/image_files/${cycle:8:4}/plotting_complete.json"
+else
+    receipt="$com/${cycle:0:8}/summary_files/${cycle:8:4}/${stage}_complete.json"
+fi
 
 test -s "$receipt"
 
 # Only remove explicitly identified temporary directories.
 
-targets=("$root/POST")
+if [[ "$stage" == plotting ]]; then
+    [[ ! -L "$root/DATA" ]]
+    [[ -d "$root/DATA" ]]
+    [[ "$(realpath -e "$root/DATA")" == "$root/DATA" ]]
+    targets=("$root/DATA/POST")
+else
+    targets=("$root/POST")
+fi
 
 if [[ "$stage" == summary ]]; then
     hours=6

@@ -1,0 +1,185 @@
+#!/bin/bash
+
+set -euo pipefail
+
+echo "===== JWOFS_PLOTTING START ====="
+echo "Start: $(date -u)"
+
+: "${HOMEwofs:?ERROR: HOMEwofs is required}"
+: "${PLOT_CYCLE:?ERROR: PLOT_CYCLE is required}"
+: "${PLOT_RUN_ROOT:?ERROR: PLOT_RUN_ROOT is required}"
+: "${POST_COM_DIR:?ERROR: POST_COM_DIR is required}"
+: "${POST_INSTALL:?ERROR: POST_INSTALL is required}"
+: "${PLOT_GEO:?ERROR: PLOT_GEO is required}"
+
+export PLOT_PHASE="${PLOT_PHASE:-run}"
+export PLOT_NPROC="${PLOT_NPROC:-12}"
+
+export SENDCOM="${SENDCOM:-YES}"
+export KEEPDATA="${KEEPDATA:-YES}"
+
+if [[ ! "$PLOT_CYCLE" =~ ^[0-9]{10}(00|30)$ ]]; then
+    echo "ERROR: Invalid cycle: $PLOT_CYCLE" >&2
+    exit 2
+fi
+
+case "$PLOT_PHASE" in
+    run|publish) ;;
+    *)
+        echo "ERROR: Invalid phase: $PLOT_PHASE" >&2
+        exit 2
+        ;;
+esac
+
+case "$SENDCOM" in
+    YES|NO) ;;
+    *)
+        echo "ERROR: Invalid SENDCOM: $SENDCOM" >&2
+        exit 2
+        ;;
+esac
+
+case "$KEEPDATA" in
+    YES|NO) ;;
+    *)
+        echo "ERROR: Invalid KEEPDATA: $KEEPDATA" >&2
+        exit 2
+        ;;
+esac
+
+export PDY="${PLOT_CYCLE:0:8}"
+export cyc="${PLOT_CYCLE:8:2}"
+export PLOT_HHMM="${PLOT_CYCLE:8:4}"
+
+export PLOT_RUN_ROOT="$(realpath -e "$PLOT_RUN_ROOT")"
+export POST_COM_DIR="$(realpath -e "$POST_COM_DIR")"
+export POST_INSTALL="$(realpath -e "$POST_INSTALL")"
+export PLOT_GEO="$(realpath -e "$PLOT_GEO")"
+
+export DATA="$PLOT_RUN_ROOT/DATA"
+
+export COMIN="$POST_COM_DIR/$PDY/summary_files/$PLOT_HHMM"
+
+export COMOUT="$POST_COM_DIR/$PDY/image_files"
+
+export PLOT_CONFIG="$DATA/run_config.yaml"
+
+export PLOT_POSTPATH="$DATA/POST"
+
+export PLOT_IMAGE_DIR="$PLOT_POSTPATH/$PDY/image_files"
+
+export PLOT_TEMPLATE="$HOMEwofs/parm/post/run_config.yaml"
+
+export PLOT_HELPER="$HOMEwofs/ush/post_plotting.py"
+
+export PLOT_PUBLISHER="$HOMEwofs/ush/publish_post_plotting.py"
+
+export PLOT_EXSCRIPT="$HOMEwofs/scripts/exwofs_plotting.sh"
+
+export WOFS_PYTHON="$(command -v python)"
+
+echo "===== PLOTTING ENVIRONMENT ====="
+
+for var in \
+    PLOT_CYCLE \
+    PLOT_PHASE \
+    PDY \
+    cyc \
+    PLOT_HHMM \
+    HOMEwofs \
+    DATA \
+    COMIN \
+    COMOUT \
+    POST_INSTALL \
+    PLOT_GEO \
+    PLOT_CONFIG \
+    PLOT_POSTPATH \
+    PLOT_IMAGE_DIR \
+    PLOT_NPROC \
+    WOFS_PYTHON \
+    SENDCOM \
+    KEEPDATA
+do
+    printf '%-20s %s\n' "$var" "${!var}"
+done
+
+echo "===== REQUIRED FILE VALIDATION ====="
+
+for f in \
+    "$PLOT_GEO" \
+    "$PLOT_TEMPLATE" \
+    "$PLOT_HELPER" \
+    "$PLOT_PUBLISHER" \
+    "$PLOT_EXSCRIPT"
+do
+    if [[ ! -s "$f" ]]; then
+        echo "ERROR: Missing required file: $f" >&2
+        exit 1
+    fi
+done
+
+if [[ ! -d "$COMIN" ]]; then
+    echo "ERROR: Missing POST input directory: $COMIN" >&2
+    exit 1
+fi
+
+"$WOFS_PYTHON" -c 'import wofs.scripts.run_post'
+
+case "$PLOT_PHASE" in
+
+    run)
+
+        mkdir -p "$DATA"
+
+        echo "===== PREPARE PLOTTING INPUTS ====="
+
+        "$WOFS_PYTHON" "$PLOT_HELPER" prepare
+
+        echo "===== EXECUTE PLOTTING ====="
+
+        bash "$PLOT_EXSCRIPT"
+
+        echo "===== VALIDATE PLOTTING OUTPUT ====="
+
+        "$WOFS_PYTHON" "$PLOT_HELPER" check
+
+        if [[ "$SENDCOM" == YES ]]; then
+
+            echo "===== PUBLISH PLOTTING OUTPUT ====="
+
+            "$WOFS_PYTHON" "$PLOT_PUBLISHER"
+
+        fi
+
+        ;;
+
+    publish)
+
+        if [[ "$SENDCOM" != YES ]]; then
+            echo "ERROR: publish requires SENDCOM=YES" >&2
+            exit 2
+        fi
+
+        if [[ ! -d "$DATA" ]]; then
+            echo "ERROR: Missing existing DATA: $DATA" >&2
+            exit 1
+        fi
+
+        "$WOFS_PYTHON" "$PLOT_HELPER" check
+
+        "$WOFS_PYTHON" "$PLOT_PUBLISHER"
+
+        ;;
+
+esac
+
+# Remove temporary plotting products only after publication.
+# Preserve configuration, inventories, receipts and logs.
+
+if [[ "$SENDCOM" == YES && "$KEEPDATA" == NO ]]; then
+    bash "$HOMEwofs/ush/cleanup_post_data.sh" \
+        plotting "$PLOT_CYCLE" "$PLOT_RUN_ROOT"
+fi
+
+echo "End: $(date -u)"
+echo "JWOFS_PLOTTING_COMPLETE"

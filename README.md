@@ -195,27 +195,69 @@ See [WoFS WEB postprocessing](docs/post_web.md)
 for execution instructions, validation results
 and known limitations.
 
+## PLOTTING postprocessing
+
+The NCO-style PLOTTING workflow integrates the native
+cb-WoFS plotting driver using the shared POST runtime
+configuration and dedicated Python environment.
+
+All eight plotting families are enabled by default:
+domain, timestep, member, paintball, swath, severe,
+hourly and qpf.
+
+PLOTTING requires validated SUMMARY and SWATH products
+and does not depend on WEB products.
+
+Extended validation on Ursa completed all 21 R04C CSP
+forecast cycles from 202611021700 through 202611030300,
+producing 249,254 published PNG files, including shared
+domain maps across two dates.
+
+Exact filename inventories, PNG integrity, checksums,
+publication receipts and temporary DATA cleanup are
+validated by the workflow.
+
+See [WoFS PLOTTING postprocessing](docs/post_plotting.md)
+for configuration, execution, publication, regression
+tests and validation limitations.
+
 ### Integrated POST workflow
 
-The operational launcher directory contains three jobs:
+The operational launcher directory contains four jobs:
 
 - workflow/shell/post/jwofs_post_summary.sh
 - workflow/shell/post/jwofs_post_swath.sh
 - workflow/shell/post/jwofs_post_web.sh
+- workflow/shell/post/jwofs_plotting.sh
 
 Developer submission and recovery controllers reside
 under tests/.
 
-For developer testing, configure POST_WORK, FCST_COM_DIR
-and POST_COM_DIR, then submit a new forecast cycle using:
+For developer testing, configure POST_WORK, FCST_COM_DIR,
+POST_COM_DIR and PLOT_GEO, then submit a new forecast
+cycle using:
 
     SENDCOM=YES KEEPDATA=NO bash tests/submit_post.sh YYYYMMDDHHMM
 
 Use a fresh destination and submission workspace.
 
 The controller submits parallel hourly SUMMARY tasks,
-integrated SUMMARY publication, SWATH and WEB using
-Slurm dependencies.
+integrated SUMMARY publication and SWATH using Slurm
+dependencies.
+
+WEB and PLOTTING are submitted independently after
+successful SWATH publication.
+
+FINAL_JOB depends on successful completion of both
+WEB and PLOTTING.
+
+POST_COM_DIR points to the regional COM POST directory.
+PLOT_GEO points to the corresponding WPS GEOGRID file.
+
+The unified four-component submission controller has
+passed mocked dependency and submission regression
+tests. Full integrated Slurm execution remains a
+subsequent acceptance activity.
 
 See [POST workflow integration and validation](docs/post_workflow_validation.md)
 for production results, resource configuration and limitations.

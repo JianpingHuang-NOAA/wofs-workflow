@@ -202,3 +202,103 @@ The CSP nine-cycle production validation passed:
 
 The validated workflow is ready for source-code review
 and subsequent operational integration activities.
+
+
+## 12. Extended PLOTTING integration and validation
+
+The preceding nine-cycle validation results describe
+the original integrated SUMMARY, SWATH and WEB workflow.
+
+The subsequent PLOTTING implementation extends the
+workflow to four POST components.
+
+### Updated workflow architecture
+
+    FORECAST
+        |
+      SUMMARY
+        |
+       SWATH
+       /   \
+     WEB  PLOTTING
+       \   /
+       FINAL
+
+WEB and PLOTTING execute independently after successful
+SWATH publication. PLOTTING does not require WEB products.
+
+The FINAL_JOB dependency waits for both terminal jobs.
+
+### Updated external dependency
+
+The POST source is pinned to release cbwofs-ursa-v1.0.1:
+
+    da5ed6b9e71a21d22389e4ff91dcd23d98968b21
+
+The earlier nine-cycle results retain their original
+validation provenance.
+
+### Extended plotting acceptance
+
+The R04C CSP experiment covers 21 forecast initialization
+cycles from 202611021700 through 202611030300.
+
+| Validation metric | Result |
+|---|---:|
+| Completed plotting jobs | 21/21 |
+| Six-hour cycles | 11 |
+| Three-hour cycles | 10 |
+| Plotting families | 8/8 |
+| Six-hour cycle PNGs | 15530 |
+| Three-hour cycle PNGs | 7841 |
+| Total cycle PNGs | 249240 |
+| Shared domain PNGs | 14 |
+| Total published PNGs | 249254 |
+| Cycle acceptance checks | 21/21 PASS |
+
+The plotting jobs used 12 CPUs, 128 GB memory,
+batch QOS and a 60-minute walltime on Ursa.
+
+### Native-driver equivalence and WEB independence
+
+Native and NCO-style domain and timestep plotting
+using identical R04C inputs produced 4460 of 4460
+byte-identical PNGs.
+
+The WEB independence experiment produced 7841 of 7841
+byte-identical cycle PNGs and 7 of 7 byte-identical
+domain PNGs.
+
+### Consolidated regression results
+
+| Regression category | Result |
+|---|---:|
+| SWATH publication | 14/14 PASS |
+| Plotting inventory | 9/9 PASS |
+| PNG integrity | 4/4 PASS |
+| Plotting cleanup | 6/6 PASS |
+| Unified submission | 10/10 PASS |
+| Total enumerated tests | 43/43 PASS |
+
+SUMMARY publication fixtures and POST installation
+validation also passed.
+
+### Acceptance scope
+
+The extended plotting acceptance validates execution,
+output completeness and publication for the tested
+R04C configuration.
+
+The unified submission tests validate dependency
+construction, job tracking, duplicate protection
+and submission failure handling using mock controllers
+and mock Slurm submissions.
+
+A new end-to-end Slurm execution of the complete
+four-component controller has not been performed.
+
+Historical cb-WoFS scientific equivalence and independent
+NCO scheduler acceptance remain separate activities.
+
+See [PLOTTING implementation and validation](post_plotting.md)
+for detailed configuration, execution and validation results.
