@@ -62,6 +62,9 @@ EXPECTED_ROOT="${DATAROOT}/domain_setup/${PDY}/${cyc}/${region}"
 
 if [[ "$(realpath -e -- "${DOMAIN_WORK_ROOT}")" != "${EXPECTED_ROOT}" ]]; then
     echo "[ERROR] Unexpected DOMAIN_WORK_ROOT" >&2
+    echo "Configured: ${DOMAIN_WORK_ROOT}" >&2
+    echo "Resolved:   $(realpath -e -- "${DOMAIN_WORK_ROOT}")" >&2
+    echo "Expected:   ${EXPECTED_ROOT}" >&2
     exit 1
 fi
 

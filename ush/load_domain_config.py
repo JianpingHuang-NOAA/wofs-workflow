@@ -178,13 +178,13 @@ def main():
         fail(f"Circular or excessive expansion: {raw}")
 
     # Resolve root paths first.
-    values["DATAROOT"] = expand(
-        override("DATAROOT", paths["dataroot"])
-    )
+    values['DATAROOT'] = str(Path(expand(
+        override('DATAROOT', paths['dataroot'])
+    )))
 
-    values["COMROOT"] = expand(
-        override("COMROOT", paths["comroot"])
-    )
+    values['COMROOT'] = str(Path(expand(
+        override('COMROOT', paths['comroot'])
+    )))
 
     # Derived paths are recalculated for every domain.
     path_exports = {
@@ -197,7 +197,7 @@ def main():
     }
 
     for key, name in path_exports.items():
-        values[name] = expand(paths[key])
+        values[name] = str(Path(expand(paths[key])))
 
     for name in ("DATAROOT", "COMROOT",
                  *path_exports.values()):

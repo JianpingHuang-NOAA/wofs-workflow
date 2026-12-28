@@ -65,3 +65,49 @@ forecast_complete.json indicates all configured forecast members completed.
 Scientific validation remains false. Verify auxiliary-stream naming, cadence,
 variables, complete inventory and namelist equivalence against archived NSSL
 outputs before operational acceptance. POST is out of scope.
+
+## Forecast publication acceptance and regression tests
+
+The default forecast ensemble contains 18 members, with
+36 members retained for data assimilation. Expanded forecast
+ensemble configurations remain supported.
+
+The default forecast Slurm QOS is batch and the default walltime
+is 30 minutes. The QOS may be overridden using DA_QOS.
+Resource requirements should be verified for each domain and
+computing platform.
+
+Before publication, each forecast member must contain:
+
+- Exactly two single-record wrfout history files, at the
+  initialization and terminal forecast times.
+- One single-record wrfwof file for every five-minute forecast
+  output time, including both endpoints.
+- Valid NetCDF timestamps within the forecast integration interval.
+
+| Forecast duration | wrfout files/member | wrfwof files/member |
+|---|---:|---:|
+| 3 hours | 2 | 37 |
+| 6 hours | 2 | 73 |
+
+Missing, duplicate, unexpected, or out-of-range records are rejected.
+Publication refuses to overwrite an existing member directory.
+The aggregate forecast completion receipt is created only after
+all configured member receipts are available and consistent.
+
+Run the regression suite from the repository root:
+
+```bash
+"$WOFS_PYTHON" tests/check_forecast_config.py
+"$WOFS_PYTHON" tests/check_wrf_state.py
+"$WOFS_PYTHON" tests/check_publish_wrf_forecast.py
+```
+
+Expected result: 35/35 tests pass, including 9 configuration,
+12 boundary coverage, and 14 publication regression tests.
+
+The publication tests use temporary synthetic NetCDF files and
+do not require WRF execution or Slurm submission.
+
+Forecast component completion is distinct from scientific
+validation and full end-to-end system acceptance.

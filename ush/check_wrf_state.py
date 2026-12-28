@@ -193,9 +193,80 @@ def main():
 
             if args.type == "bc":
 
+                # WRF Times records identify the beginning
+                # of each lateral boundary forcing interval.
+                # Use explicit interval metadata when available.
+                from datetime import datetime
+                from netCDF4 import chartostring
+
+                this_names = [
+                    name for name in ds.variables
+                    if "thisbdytime" in name.lower()
+                ]
+
+                next_names = [
+                    name for name in ds.variables
+                    if "nextbdytime" in name.lower()
+                ]
+
+                coverage_start = times[0]
+                coverage_end = times[-1]
+
+                if this_names or next_names:
+
+                    if len(this_names) != 1 or len(next_names) != 1:
+                        raise ValueError(
+                            "Incomplete or ambiguous BC time metadata"
+                        )
+
+                    def read_bc_metadata(name):
+                        return [
+                            datetime.strptime(
+                                str(value).rstrip(chr(0) + " "),
+                                "%Y-%m-%d_%H:%M:%S"
+                            )
+                            for value in chartostring(
+                                ds.variables[name][:]
+                            )
+                        ]
+
+                    starts = read_bc_metadata(this_names[0])
+                    ends = read_bc_metadata(next_names[0])
+
+                    if (
+                        not starts
+                        or len(starts) != len(ends)
+                        or starts != times
+                    ):
+                        raise ValueError(
+                            "Inconsistent BC time metadata"
+                        )
+
+                    if any(
+                        end <= start
+                        for start, end in zip(starts, ends)
+                    ):
+                        raise ValueError(
+                            "Invalid BC interval duration"
+                        )
+
+                    if any(
+                        ends[i] != starts[i + 1]
+                        for i in range(len(starts) - 1)
+                    ):
+                        raise ValueError(
+                            "Non-contiguous BC intervals"
+                        )
+
+                    coverage_start = starts[0]
+                    coverage_end = ends[-1]
+
+                print(f"BC coverage start: {coverage_start}")
+                print(f"BC coverage end:   {coverage_end}")
+
                 if not (
-                    times[0] <= args.start
-                    < args.end <= times[-1]
+                    coverage_start <= args.start
+                    < args.end <= coverage_end
                 ):
                     raise ValueError(
                         "BC does not cover integration interval"

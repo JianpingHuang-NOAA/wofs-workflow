@@ -21,7 +21,7 @@ def main():
     files = sorted(p for p in data.iterdir() if p.name.startswith(("wrfout_d01_", "wrfwof_d01_", "wrfaux", "auxhist")) and p.is_file())
     if not files:
         raise ValueError("No forecast outputs")
-    final = False
+    history_times = []
     wof_times = []
     for p in files:
         with Dataset(p) as ds:
@@ -32,9 +32,12 @@ def main():
                 if len(times) != 1:
                     raise ValueError(f"Expected one record: {p}")
                 wof_times.extend(times)
-            final |= p.name.startswith("wrfout_d01_") and end in times
-    if not final:
-        raise ValueError("Missing terminal history record")
+            if p.name.startswith("wrfout_d01_"):
+                if len(times) != 1:
+                    raise ValueError(f"Expected one history record: {p}")
+                history_times.extend(times)
+    if sorted(history_times) != [start, end]:
+        raise ValueError("Incomplete, duplicate, or unexpected WRF history output")
     expected = [start + timedelta(minutes=m) for m in range(
         0, int((end-start).total_seconds()//60)+1, 5)]
     if sorted(wof_times) != expected:
