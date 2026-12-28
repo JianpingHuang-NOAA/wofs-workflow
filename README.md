@@ -223,6 +223,12 @@ tests and validation limitations.
 
 ### Integrated POST workflow
 
+For pull request reviewers, see the
+[POST Workflow Reviewer Guide](docs/post_workflow_reviewer.md)
+for the implementation overview, recommended review
+sequence, reproducible regression tests and validation
+scope.
+
 The operational launcher directory contains four jobs:
 
 - workflow/shell/post/jwofs_post_summary.sh
