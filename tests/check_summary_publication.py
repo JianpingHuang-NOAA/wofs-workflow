@@ -52,7 +52,8 @@ with patch.dict(sys.modules,netCDF4=types.SimpleNamespace(Dataset=Fixture)):
             p.finalize()
             with patch.dict(p.os.environ,POST_REFERENCE=str(ref)):
                 p.compare()
-                with patch.dict(p.os.environ,POST_COM_DIR=str(p.root/"com")):
+                with patch.dict(p.os.environ,POST_COM_DIR=str(p.root/"com"),POST_INSTALL=str(p.root)):
+                    (p.root/"POST_PIN").write_text("test-pin\n")
                     p.publish()
                     dst = p.root/"com"/Path(*p.rel.parts[1:])
                     assert not (dst/name).samefile(p.root/p.rel/name)

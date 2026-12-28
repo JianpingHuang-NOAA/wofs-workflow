@@ -18,6 +18,7 @@ from post_swath import (
     inventory,
     check_header,
     validate_summary,
+    built_post_commit,
 )
 
 PRODUCTS = ("ALL", "SWT", "30M", "60M")
@@ -48,6 +49,10 @@ def prepare(cycle, root):
 
     require(swath["cycle"] == cycle, "Swath cycle mismatch")
     require(swath["status"] == "PASS", "Swath not complete")
+    require(
+        swath.get("post_pin") == built_post_commit(),
+        "Swath files are from a different POST commit",
+    )
 
     require(
         swath["summary_receipt_sha256"] == digest(summary_path),

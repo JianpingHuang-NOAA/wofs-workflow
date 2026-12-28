@@ -211,6 +211,14 @@ def validate_inputs(cycle, source):
         True,
     )
 
+    pin = validate_installation()
+
+    for path, receipt in ((summary_path, summary), (swath_path, swath)):
+        require(
+            receipt.get("post_pin") == pin,
+            f"Input files are from a different POST commit: {path}",
+        )
+
     summary_hash = digest(summary_path)
     swath_hash = digest(swath_path)
 

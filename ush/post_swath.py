@@ -43,6 +43,11 @@ def digest(path):
     return h.hexdigest()
 
 
+def built_post_commit():
+    """Return the commit of the installed POST code."""
+    return Path(os.environ["POST_INSTALL"], "POST_PIN").read_text().strip()
+
+
 def product_names(cycle, product):
     start = datetime.strptime(cycle, "%Y%m%d%H%M")
 
@@ -171,6 +176,10 @@ def validate_summary(cycle, source):
     expected = product_names(cycle, "ALL")
 
     require(receipt["cycle"] == cycle, receipt_path)
+    require(
+        receipt.get("post_pin") == built_post_commit(),
+        f"Summary files are from a different POST commit: {receipt_path}",
+    )
     require(receipt["files"] == len(expected), receipt_path)
 
     hashes = receipt["sha256"]
@@ -548,6 +557,7 @@ def publish(cycle, root):
 
     completion = {
         "cycle": cycle,
+        "post_pin": built_post_commit(),
         "source": str(root.resolve()),
         "counts": counts,
         "files": len(names),
@@ -620,6 +630,7 @@ def publish(cycle, root):
             # validated run without rewriting provenance.
             for key in (
                 "cycle",
+                "post_pin",
                 "counts",
                 "files",
                 "sha256",

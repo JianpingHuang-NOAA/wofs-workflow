@@ -15,6 +15,7 @@ from post_swath import (
     product_names,
     inventory,
     sync_directory,
+    built_post_commit,
 )
 
 
@@ -117,6 +118,7 @@ def publish(cycle, root):
 
         receipt = {
             "cycle": cycle,
+            "post_pin": built_post_commit(),
             "files": len(expected),
             "sha256": hashes,
             "summary_receipt_sha256":

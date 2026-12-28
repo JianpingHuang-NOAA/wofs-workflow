@@ -188,7 +188,8 @@ def publish():
             with Dataset(str(target)) as ds:
                 require([len(ds.dimensions[x]) for x in ("ne","lat","lon")] ==
                         [18,300,300] and ds.variables, name)
-        receipt = dict(cycle=cycle, source=str(src), files=len(expected),
+        pin = Path(os.environ["POST_INSTALL"], "POST_PIN").read_text().strip()
+        receipt = dict(cycle=cycle, post_pin=pin, source=str(src), files=len(expected),
                        comparison=checked, sha256=hashes)
         (tmp/"summary_complete.json").write_text(json.dumps(receipt, indent=2)+"\n")
         if os.path.lexists(dst):

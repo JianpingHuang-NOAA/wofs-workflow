@@ -120,6 +120,7 @@ def fixture(parent, label, templates):
         dest / "summary_complete.json",
         {
             "cycle": CYCLE,
+            "post_pin": "test-pin",
             "source": str(case / "SUMMARY"),
             "files": len(ALL_NAMES),
             "comparison": None,
@@ -172,9 +173,11 @@ def invoke(com, run):
 
     output = io.StringIO()
 
+    (run / "POST_PIN").write_text("test-pin\n")
+
     with patch.dict(
         os.environ,
-        {"POST_COM_DIR": str(com)},
+        {"POST_COM_DIR": str(com), "POST_INSTALL": str(run)},
     ):
         with contextlib.redirect_stdout(output):
             sw.publish(CYCLE, run)

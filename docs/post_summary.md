@@ -113,7 +113,7 @@ copies with SHA-256 and atomically renames the staged directory into
 POST_COM_DIR/YYYYMMDD/summary_files/HHMM.
 
 Wait for summary_complete.json before consuming products.
-The SUMMARY receipt records the cycle, file count, source,
+The SUMMARY receipt records the cycle, POST commit, file count, source,
 optional comparison results and product checksums.
 
 See [integrated workflow validation](post_workflow_validation.md)
