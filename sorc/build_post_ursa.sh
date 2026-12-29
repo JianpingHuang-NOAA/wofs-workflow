@@ -4,8 +4,9 @@ set -eo pipefail
 source "${HOMEwofs:?}/ush/activate_post_python.sh" --activate
 set -u
 src="${HOMEwofs:?}/sorc/POST"
-pin=$(git -C "$src" rev-parse HEAD)
-[[ $pin == da5ed6b9e71a21d22389e4ff91dcd23d98968b21 ]]
+pin=$(bash "$HOMEwofs/ush/post_pin.sh")
+# Download the commit if this copy of POST does not have it yet.
+git -C "$src" cat-file -e "$pin^{commit}" 2>/dev/null || git -C "$src" fetch origin
 prefix="$HOMEwofs/sorc/.post-install"
 mkdir -p "$prefix"
 DATA=$(mktemp -d "$prefix/build.XXXXXXXX")

@@ -44,16 +44,12 @@ die() {
 source "$HOMEwofs/ush/activate_post_python.sh" --bootstrap
 
 lock="$HOMEwofs/sorc/requirements_post_ursa_linux64.lock"
-src="$HOMEwofs/sorc/POST"
-pin=da5ed6b9e71a21d22389e4ff91dcd23d98968b21
+pin=$(bash "$HOMEwofs/ush/post_pin.sh")
 
 [[ -s "$lock" ]] || die "Missing Conda lock file: $lock"
 
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] ||
     die "The Ursa lock file requires Linux x86_64."
-
-[[ $(git -C "$src" rev-parse HEAD) == "$pin" ]] ||
-    die "Incorrect external POST source revision."
 
 created=NO
 
@@ -133,14 +129,14 @@ fi
 
 current="$HOMEwofs/sorc/.post-install/current"
 
-if [[ -e "$current" || -L "$current" ]]; then
+if [[ -s "$current/POST_PIN" && $(cat "$current/POST_PIN") == "$pin" ]]; then
 
     echo "POST_BUILD_REUSE $current"
 
 else
 
     [[ "$mode" == --install ]] ||
-        die "Compiled POST installation does not exist."
+        die "The POST version in Externals.cfg is not built. Run: bash sorc/build.sh --post"
 
     bash "$HOMEwofs/sorc/build_post_ursa.sh"
 
