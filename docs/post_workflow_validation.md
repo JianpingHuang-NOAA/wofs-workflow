@@ -9,8 +9,11 @@ into an NCO-style vertical workflow structure on Ursa.
 The scientific processing is based on the pinned
 cb-WoFS postprocessing implementation:
 
-- Release: cbwofs-ursa-v1.0
-- Commit: 0f3321f5039b481103dc3c96220cd70ff011fb9c
+- Repository: frdd-wofs-post
+- Current commit: set in Externals.cfg
+
+The nine-cycle results in sections 1-11 were produced with
+cbwofs-ursa-v1.0, commit 0f3321f5039b481103dc3c96220cd70ff011fb9c.
 
 The workflow uses a dedicated, reproducible POST Python
 environment managed by the WoFS workflow repository.
@@ -231,7 +234,7 @@ The FINAL_JOB dependency waits for both terminal jobs.
 
 ### Updated external dependency
 
-The POST source is pinned to release cbwofs-ursa-v1.0.1:
+The plotting validation used release cbwofs-ursa-v1.0.1:
 
     da5ed6b9e71a21d22389e4ff91dcd23d98968b21
 

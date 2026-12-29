@@ -36,15 +36,7 @@ Reference repository:
 
 https://github.com/MandaChasteen-NOAA/frdd-wofs-post
 
-Pinned release:
-
-    cbwofs-ursa-v1.0.1
-
-Pinned commit:
-
-    da5ed6b9e71a21d22389e4ff91dcd23d98968b21
-
-The external dependency is specified in:
+The POST commit is set only in:
 
     Externals.cfg
 

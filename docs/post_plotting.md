@@ -13,12 +13,7 @@ execution, output validation, publication and cleanup.
 
 ## 2. External POST dependency
 
-The POST source is pinned to:
-
-- Release: cbwofs-ursa-v1.0.1
-- Commit: da5ed6b9e71a21d22389e4ff91dcd23d98968b21
-
-The source revision is recorded in Externals.cfg.
+The POST commit is set only in Externals.cfg.
 The installed runtime records its revision in POST_PIN.
 
 The dedicated POST Python environment is shared by

@@ -1,8 +1,8 @@
 # WoFS ensemble summary on Ursa
 
-The POST external is [cbwofs-ursa-v1.0](https://github.com/MandaChasteen-NOAA/frdd-wofs-post/releases/tag/cbwofs-ursa-v1.0),
-commit 0f3321f5039b481103dc3c96220cd70ff011fb9c. Check out sorc/POST
-through Externals.cfg. Keep the upstream template and wofs/conf unchanged.
+The POST source is [frdd-wofs-post](https://github.com/MandaChasteen-NOAA/frdd-wofs-post).
+The commit is set only in Externals.cfg. After changing it, run
+bash sorc/build.sh --post. Keep the upstream template and wofs/conf unchanged.
 The workflow snapshots parm/post/run_config.yaml at submission.
 
 ## Installation
