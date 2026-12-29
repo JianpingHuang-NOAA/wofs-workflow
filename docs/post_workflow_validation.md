@@ -186,7 +186,8 @@ outstanding.
   independently validated.
 - Full automated forecast-to-POST scheduler integration
   remains to be validated.
-- PNG generation is outside the current POST scope.
+- PNG generation was not part of this nine-cycle
+  validation. See section 12.
 - Direct performance comparison with the original
   cb-WoFS implementation remains outstanding.
 - Historical source manifests retain their original

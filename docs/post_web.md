@@ -137,6 +137,7 @@ for the complete production results.
 - A controlled same-input resource scaling experiment
   has not been performed.
 - Operational scheduler integration remains outstanding.
-- PNG plotting is outside the current integration.
+- PNG plotting is a separate step. See
+  [PLOTTING implementation](post_plotting.md).
 - Existing upstream scientific limitations remain
   applicable to derived WEB products.
