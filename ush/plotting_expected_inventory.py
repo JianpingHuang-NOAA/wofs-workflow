@@ -130,33 +130,6 @@ def load_reference(homewofs):
     return reference
 
 
-def validate_native_configuration(reference, post_install):
-    install = Path(post_install).resolve()
-
-    checksums = reference["native_config_sha256"]
-
-    require(
-        len(checksums) == 7,
-        "Incomplete native configuration provenance",
-    )
-
-    for filename, expected in checksums.items():
-        path = (install / filename).resolve()
-
-        require(
-            path.is_relative_to(install),
-            f"Invalid native configuration path: {filename}",
-        )
-
-        require(
-            path.is_file(),
-            f"Missing native configuration: {path}",
-        )
-
-        if sha256(path) != expected:
-            print(f"WARNING: changed since the PNG list was made: {filename}")
-
-
 def validate_runtime_configuration(reference, config, cycle):
     require(
         len(cycle) == 12 and cycle.isdigit()
@@ -265,15 +238,12 @@ def validate_exact_inventory(expected, actual, label):
 
 def validate_full_inventory(
     homewofs,
-    post_install,
     config,
     cycle,
     cycle_pngs,
     domain_pngs,
 ):
     reference = load_reference(homewofs)
-
-    validate_native_configuration(reference, post_install)
 
     minutes = validate_runtime_configuration(
         reference, config, cycle

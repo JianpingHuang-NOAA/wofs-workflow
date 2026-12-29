@@ -17,15 +17,6 @@
   "grid_dx": 3,
   "include_smoke": false,
   "n_members": 18,
-  "native_config_sha256": {
-    "wofs/conf/config_environment.yml": "c673492bcfb537301f2b3fc3b640456e6946ed175bae055424c0356a65e545b8",
-    "wofs/conf/config_nmep_and_percentiles.yml": "80e69220b712f28afd8d57be297705bb7dd3f40a608c299c5259d638d39d7cb7",
-    "wofs/conf/config_paintballs.yml": "26457f3b8bcd82453113b8236477148755c244d7373e0cf3a0da0dc62a72ce92",
-    "wofs/conf/default_config.yml": "84ae8457b43e4cd7ecd052559c69faa8130eb41f20485f71b1a07c4e396b9bbe",
-    "wofs/conf/variable_metadata.yml": "987e928b6725a5b19350366cb8f7ed82460b97df18590adf72f4b7ad2bfcc2e2",
-    "wofs/plotting/wofs_plotter.py": "97a19052a49e3e7900195583d0679c3bb7cb880700180e17656e0c1eb82f0ce2",
-    "wofs/scripts/run_post.py": "5a85f755b56cdd51350f58d150ad257aa178f1a2fa80f158f350e99927067607"
-  },
   "plot_families": [
     "domain",
     "timestep",

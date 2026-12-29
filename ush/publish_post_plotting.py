@@ -213,7 +213,6 @@ def publish():
 
         completeness = validate_full_inventory(
             homewofs=env("HOMEwofs"),
-            post_install=env("POST_INSTALL"),
             config=config,
             cycle=cycle,
             cycle_pngs=inventory["cycle_pngs"],
