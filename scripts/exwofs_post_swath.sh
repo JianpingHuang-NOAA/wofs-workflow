@@ -15,7 +15,7 @@ export PYTHONPATH="$POST_INSTALL"
 [[ $(command -v ncks) -ef "$POST_ENV/bin/ncks" ]]
 
 test "$(cat "$POST_INSTALL/POST_PIN")" = \
-    da5ed6b9e71a21d22389e4ff91dcd23d98968b21
+    "$(bash "$HOMEwofs/ush/post_pin.sh")"
 
 test "$(cat "$POST_INSTALL/POST_PREFIX")" = "$POST_ENV"
 

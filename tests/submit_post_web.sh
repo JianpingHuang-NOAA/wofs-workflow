@@ -27,8 +27,8 @@ export POST_INSTALL=$(realpath -e \
 test -x "$WOFS_PYTHON"
 test ! -L "$POST_ENV"
 
-test "$(cat "$POST_INSTALL/POST_PIN")" = \
-    "$(git -C "$HOMEwofs/sorc/POST" rev-parse HEAD)"
+[[ $(cat "$POST_INSTALL/POST_PIN") == "$(bash "$HOMEwofs/ush/post_pin.sh")" ]] ||
+    { echo "The POST version in Externals.cfg is not built. Run: bash sorc/build.sh --post" >&2; exit 1; }
 
 test "$(cat "$POST_INSTALL/POST_PREFIX")" = "$POST_ENV"
 
@@ -72,7 +72,7 @@ cp parm/post/run_config.yaml "$root/template.yaml"
 
 git rev-parse HEAD > "$root/workflow_commit.txt"
 
-git -C sorc/POST rev-parse HEAD \
+cat "$POST_INSTALL/POST_PIN" \
     > "$root/post_external_commit.txt"
 
 printf '%s\n' "$POST_INSTALL" > "$root/post_installation.txt"

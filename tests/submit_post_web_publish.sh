@@ -74,7 +74,7 @@ export POST_INSTALL
 test "$(cat "$POST_INSTALL/POST_PREFIX")" = "$POST_ENV"
 
 test "$(cat "$POST_INSTALL/POST_PIN")" = \
-    da5ed6b9e71a21d22389e4ff91dcd23d98968b21
+    "$(bash "$HOMEwofs/ush/post_pin.sh")"
 
 test "$(cat "$root/post_installation.txt")" = "$POST_INSTALL"
 

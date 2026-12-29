@@ -29,7 +29,8 @@ test -x "$POST_ENV/bin/python"
 test -x "$WOFS_PYTHON"
 test -s "$FCST_COM_DIR/$cycle/forecast_complete.json"
 test -s parm/post/run_config.yaml
-test "$(cat "$POST_INSTALL/POST_PIN")" = da5ed6b9e71a21d22389e4ff91dcd23d98968b21
+[[ $(cat "$POST_INSTALL/POST_PIN") == "$(bash "$HOMEwofs/ush/post_pin.sh")" ]] ||
+    { echo "The POST version in Externals.cfg is not built. Run: bash sorc/build.sh --post" >&2; exit 1; }
 export POST_REFERENCE=${POST_REFERENCE-}
 if [[ -n $POST_REFERENCE && $POST_REFERENCE != off ]]; then
     test -s "$POST_REFERENCE/wofs_ALL_00_${cycle:0:8}_${cycle:8}_${cycle:8}.nc" ||

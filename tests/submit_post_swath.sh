@@ -45,8 +45,8 @@ export POST_INSTALL
 
 test "$(cat "$POST_INSTALL/POST_PREFIX")" = "$POST_ENV"
 
-test "$(cat "$POST_INSTALL/POST_PIN")" = \
-    da5ed6b9e71a21d22389e4ff91dcd23d98968b21
+[[ $(cat "$POST_INSTALL/POST_PIN") == "$(bash "$HOMEwofs/ush/post_pin.sh")" ]] ||
+    { echo "The POST version in Externals.cfg is not built. Run: bash sorc/build.sh --post" >&2; exit 1; }
 
 source_dir="$POST_COM_DIR/${cycle:0:8}/summary_files/${cycle:8:4}"
 

@@ -11,7 +11,7 @@ test "$(command -v python)" -ef "$WOFS_PYTHON"
 test "$(command -v ncks)" -ef "$POST_ENV/bin/ncks"
 
 test "$(cat "$POST_INSTALL/POST_PIN")" = \
-    "$(git -C "$HOMEwofs/sorc/POST" rev-parse HEAD)"
+    "$(bash "$HOMEwofs/ush/post_pin.sh")"
 
 test "$(cat "$POST_INSTALL/POST_PREFIX")" = "$POST_ENV"
 

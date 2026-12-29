@@ -76,7 +76,7 @@ sha256sum --strict -c "$root/workflow_source.sha256"
 cmp "$PARMwofs/post/run_config.yaml" "$root/template.yaml"
 
 test "$(cat "$POST_INSTALL/POST_PIN")" = \
-    da5ed6b9e71a21d22389e4ff91dcd23d98968b21
+    "$(bash "$HOMEwofs/ush/post_pin.sh")"
 
 test "$(cat "$POST_INSTALL/POST_PREFIX")" = "$POST_ENV"
 

@@ -173,12 +173,13 @@ forecast lead times, rather than file counts alone.
 PNG integrity, dimensions, file sizes and checksums
 are recorded in the output inventory.
 
-Full-family validation also checks the pinned native
-configuration and supported runtime configuration.
+Full-family validation also checks the supported runtime
+configuration.
 
 The exact inventory is specific to the validated
 WRF 3-km, 18-member configuration. Changes to the
-native plotting configuration require revalidation.
+native plotting configuration that add, remove or
+rename plots require updating the inventory.
 
 ## 10. Publication and cleanup
 

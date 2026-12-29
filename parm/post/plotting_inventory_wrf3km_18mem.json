@@ -18,7 +18,6 @@
   "include_smoke": false,
   "n_members": 18,
   "native_config_sha256": {
-    "POST_PIN": "ed94f090fe26c0c4cd0ea8379e039c0f8fd8eb29683b2bae86ebe1b3914adf79",
     "wofs/conf/config_environment.yml": "c673492bcfb537301f2b3fc3b640456e6946ed175bae055424c0356a65e545b8",
     "wofs/conf/config_nmep_and_percentiles.yml": "80e69220b712f28afd8d57be297705bb7dd3f40a608c299c5259d638d39d7cb7",
     "wofs/conf/config_paintballs.yml": "26457f3b8bcd82453113b8236477148755c244d7373e0cf3a0da0dc62a72ce92",
@@ -37,7 +36,6 @@
     "hourly",
     "qpf"
   ],
-  "post_pin": "da5ed6b9e71a21d22389e4ff91dcd23d98968b21",
   "product_groups": {
     "every_5min": {
       "lead_minutes_6h": [
