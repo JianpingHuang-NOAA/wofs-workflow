@@ -59,11 +59,11 @@ Comprehensive numerical validation remains pending.
 GSI/EnKF and WRF cycling have been integrated, and the
 three-cycle CSP development acceptance has been completed.
 The 18-member WRF forecast workflow has been integrated and tested
-on Ursa. POST ensemble summary processing has been integrated and
-validated for selected CSP forecast cycles.
+on Ursa. POST summary, swath, WEB and plotting processing have been
+integrated and tested on Ursa for selected CSP forecast cycles.
 
-POST swath processing, remaining POST products, PLOT, and complete
-end-to-end workflow acceptance remain pending.
+A full Slurm run of all four POST steps through the unified submission
+script, and complete end-to-end workflow acceptance, remain pending.
 
 ## GSI/EnKF DA Cycling
 
