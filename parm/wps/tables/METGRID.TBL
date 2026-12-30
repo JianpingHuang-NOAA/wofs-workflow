@@ -673,3 +673,9 @@ name=T0
         missing_value=200.
         fill_missing=-20.
 ========================================
+name=MASSDEN
+        interp_option=four_pt+average_4pt
+        fill_missing=0.
+        fill_lev=200100:MASSDEN(1)
+        flag_in_output=FLAG_MASSDEN
+=========================================

@@ -72,7 +72,7 @@
  lagrange_order                      = 1,
  force_sfc_in_vinterp                = 1,
  zap_close_levels                    = 500,
- smooth_cg_topo                      = .true.,
+ smooth_cg_topo                      = .false.,
  sfcp_to_sfcp                        = .false.,
  adjust_heights                      = .false.,
  eta_levels   =   1.0000, 0.9980, 0.9940, 0.9870, 0.9750, 0.9590,

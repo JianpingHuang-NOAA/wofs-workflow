@@ -3,7 +3,7 @@
 geogrid:
   executable: geogrid.exe
 
-  geog_data_path: /scratch4/NCEPDEV/stmp/Jianping.Huang/geog_cb
+  geog_data_path: null  # Set WPS_GEOG_DATA_PATH at runtime.
   table_dir: fix/WPS/WOFS
 
   wrf_core: ARW
@@ -15,7 +15,7 @@ geogrid:
   truelat1: 30.0
   truelat2: 60.0
 
-  geog_data_res: modis_lakes+15s+modis_fpar+modis_lai+30s_with_lakes
+  geog_data_res: modis_lai+default
 
   interval_seconds: 3600
   io_form_geogrid: 2

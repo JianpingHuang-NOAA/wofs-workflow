@@ -2,6 +2,7 @@
 
 import argparse
 import re
+import os
 from pathlib import Path
 
 import yaml
@@ -40,7 +41,18 @@ def main():
         root / cfg["table_dir"]
     ).resolve()
 
-    geog_path = Path(cfg["geog_data_path"])
+    # Allow site-specific geographic data without editing workflow code.
+    geog_setting = (
+        os.environ.get("WPS_GEOG_DATA_PATH")
+        or cfg.get("geog_data_path")
+    )
+
+    if not geog_setting:
+        raise ValueError(
+            "Set WPS_GEOG_DATA_PATH or configure geog_data_path"
+        )
+
+    geog_path = Path(geog_setting).expanduser().resolve()
 
     if not geog_path.is_dir():
         raise FileNotFoundError(geog_path)
