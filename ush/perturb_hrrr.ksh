@@ -70,7 +70,7 @@ fi
 
 # Make sure SOIL_FROM_WRFPRS is set
 if [ ! "${SOIL_FROM_WRFPRS}" ]; then
-  SOIL_FROM_WRFPRS=0
+  SOIL_FROM_WRFPRS=1
 fi
 
 # Make sure MIN_FILE_SIZE is set
@@ -326,15 +326,53 @@ do
 done
 
 if [ ${SOIL_FROM_WRFPRS} -eq 1 ]; then
-  wgrib2 ${unperturbed_forecast} -not_if "SOILW" -grib unperturbed_no_soilw_${FF}.grib2
-  wgrib2 ${hrrr_wrfprs_file} -match ":TSOIL:" -grib TSOIL_${FF}.grib2
-  wgrib2 ${hrrr_wrfprs_file} -match ":SOILW:" -grib SOILW_${FF}.grib2
-  ${CAT} unperturbed_no_soilw_${FF}.grib2 TSOIL_${FF}.grib2 SOILW_${FF}.grib2 TMP_${FF}.grib2 UGRD_${FF}.grib2 VGRD_${FF}.grib2 SPFH_${FF}.grib2 HGT_${FF}.grib2 TMP_other_${FF}.grib2 UGRD_other_${FF}.grib2 VGRD_other_${FF}.grib2 SPFH_other_${FF}.grib2 HGT_other_${FF}.grib2 > ${target_file}
+  # Replace native soil fields with complete WRFPRS profiles.
+  wgrib2 "${unperturbed_forecast}" \
+    -not ":(TSOIL|SOILW):" \
+    -grib "unperturbed_no_soilw_${FF}.grib2" || exit 1
+
+  wgrib2 "${hrrr_wrfprs_file}" \
+    -match ":TSOIL:" \
+    -grib "TSOIL_${FF}.grib2" || exit 1
+
+  wgrib2 "${hrrr_wrfprs_file}" \
+    -match ":SOILW:" \
+    -grib "SOILW_${FF}.grib2" || exit 1
+
+  for soil_file in "TSOIL_${FF}.grib2" "SOILW_${FF}.grib2"; do
+    if [ ! -s "${soil_file}" ]; then
+      echo "ERROR: Missing soil records: ${soil_file}" >&2
+      exit 1
+    fi
+  done
+  ${CAT} unperturbed_no_soilw_${FF}.grib2 TSOIL_${FF}.grib2 SOILW_${FF}.grib2 TMP_${FF}.grib2 UGRD_${FF}.grib2 VGRD_${FF}.grib2 SPFH_${FF}.grib2 HGT_${FF}.grib2 TMP_other_${FF}.grib2 UGRD_other_${FF}.grib2 VGRD_other_${FF}.grib2 SPFH_other_${FF}.grib2 HGT_other_${FF}.grib2 > "${target_file}" || exit 1
   ${RM} TSOIL_${FF}.grib2
   ${RM} SOILW_${FF}.grib2
   ${RM} unperturbed_no_soilw_${FF}.grib2
 else
-  ${CAT} ${unperturbed_forecast} TMP_${FF}.grib2 UGRD_${FF}.grib2 VGRD_${FF}.grib2 SPFH_${FF}.grib2 HGT_${FF}.grib2 TMP_other_${FF}.grib2 UGRD_other_${FF}.grib2 VGRD_other_${FF}.grib2 SPFH_other_${FF}.grib2 HGT_other_${FF}.grib2 > ${target_file}
+  ${CAT} ${unperturbed_forecast} TMP_${FF}.grib2 UGRD_${FF}.grib2 VGRD_${FF}.grib2 SPFH_${FF}.grib2 HGT_${FF}.grib2 TMP_other_${FF}.grib2 UGRD_other_${FF}.grib2 VGRD_other_${FF}.grib2 SPFH_other_${FF}.grib2 HGT_other_${FF}.grib2 > "${target_file}" || exit 1
+fi
+
+# Validate complete soil profiles in full-soil mode.
+if [ "${SOIL_FROM_WRFPRS}" -eq 1 ]; then
+
+  SOIL_INIT=$("${DATE}" -u +%Y%m%d%H -d "${START_TIME}") || exit 1
+
+  echo "===== VALIDATE BC SOIL PROFILES ====="
+
+  "${PY}" "${HOMEwofs}/ush/validate_bc_soil.py" \
+      --grib "${target_file}" \
+      --init "${SOIL_INIT}" \
+      --lead "${FCST_LEAD_TIME}" || {
+        echo "ERROR: Invalid BC soil profiles: ${target_file}" >&2
+        exit 1
+      }
+
+else
+
+  echo "WARNING: SOIL_FROM_WRFPRS=0 selects legacy native soil fields." >&2
+  echo "WARNING: Complete nine-level soil profiles are not guaranteed." >&2
+
 fi
 
 # Check file size (to catch intermittent Jet problem)
