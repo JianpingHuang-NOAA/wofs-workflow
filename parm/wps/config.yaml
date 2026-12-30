@@ -34,6 +34,10 @@ ungrib:
   bc:
     ens_size: 18
     vtable: Vtable.WoFS.BCs
+    memory: 16G
+    walltime: "01:00:00"
+    partition: u1-compute
+    qos: batch
     input_pattern: wrfnat_pert_hrrr_mem{mem4}_*.grib2
     start_key: sdate_bc
     end_key: edate_bc
@@ -41,6 +45,10 @@ ungrib:
   ic:
     ens_size: 36
     vtable: Vtable.WoFS.ICs
+    memory: 16G
+    walltime: "00:30:00"
+    partition: u1-compute
+    qos: batch
     input_pattern: wrfnat_hrrre_newse_mem{mem4}_01.grib2
     start_key: sdate_ic
     end_key: edate_ic

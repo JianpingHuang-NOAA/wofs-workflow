@@ -88,3 +88,36 @@ Legacy mode retains its explicit configuration option;
 complete soil profiles are not guaranteed in legacy mode.
 
 Result: PASS within the documented validation scope.
+
+## Retrospective WRFPRS staging acceptance
+
+Validation date: 2026-12-30.
+
+The retrospective staging utility stages HRRR native
+and pressure-level GRIB2 inputs for forecast hours F00-F25.
+
+HRRR_WRFPRS_SRC optionally overrides the pressure-level
+archive source. By default, pressure-level inputs are
+read from the native HRRR archive directory.
+
+HRRR_WRFPRS_DIR is exported in retro_inputs.env.
+
+| Case | Archive layout | Expected | Staged | Result |
+|---|---|---:|---:|---|
+| 2026121415 Florida | Colocated | 288 | 288 | PASS |
+| 2026110215 CSP | Separate | 288 | 288 | PASS |
+
+For each case:
+
+- Created entries: 251.
+- Skipped entries: 37.
+- Total manifest records excluding header: 288.
+- HRRR native inputs: 26.
+- HRRR pressure inputs: 26.
+- HRRR input link validation: PASS.
+- Staging acceptance receipt: PASS.
+
+Validation directory:
+w14_retro_staging.3lSzNLYV
+
+Both supported HRRR archive layouts passed acceptance.

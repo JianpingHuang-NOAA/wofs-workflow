@@ -90,6 +90,7 @@ HRRRDAS_SRC="${ARCHIVE_ROOT}/hrrrdas/conus/wrfnat/grib2/${IC_INIT}"
 HRRRGES_SRC="${ARCHIVE_ROOT}/hrrrges_sfc/conus/${IC_INIT}"
 
 HRRR_SRC="${ARCHIVE_ROOT}/hrrr/hrrr.${BC_INIT:0:8}/${BC_CYCLE}"
+HRRR_WRFPRS_SRC="${HRRR_WRFPRS_SRC:-$HRRR_SRC}"
 
 GEFS_SRC="${ARCHIVE_ROOT}/gefs/gefs_${GEFS_DATE}/${GEFS_CYCLE}"
 
@@ -108,12 +109,14 @@ GEFS_DIR="${RETRO_ROOT}/gefs"
 HIGHRES_SST_DIR="${RETRO_ROOT}/sst"
 
 HRRR_DIR="${RETRO_ROOT}/hrrr/conus/wrfnat/grib2"
+HRRR_WRFPRS_DIR="${RETRO_ROOT}/hrrr/conus/wrfprs/grib2"
 
 mkdir -p \
     "$IC_INPUT_ROOT" \
     "$GEFS_DIR" \
     "$HIGHRES_SST_DIR" \
-    "$HRRR_DIR"
+    "$HRRR_DIR" \
+    "$HRRR_WRFPRS_DIR"
 
 echo "============================================================"
 echo "WoFS retrospective input staging"
@@ -128,6 +131,7 @@ echo "IC_INPUT_ROOT   = $IC_INPUT_ROOT"
 echo "GEFS_DIR        = $GEFS_DIR"
 echo "HIGHRES_SST_DIR = $HIGHRES_SST_DIR"
 echo "HRRR_DIR        = $HRRR_DIR"
+echo "HRRR_WRFPRS_DIR = $HRRR_WRFPRS_DIR"
 echo "============================================================"
 
 # ============================================================================
@@ -261,7 +265,7 @@ stage_file \
 # ============================================================================
 
 echo
-echo "===== Stage HRRR wrfnat inputs ====="
+echo "===== Stage HRRR wrfnat and wrfprs inputs ====="
 
 for ((hour=0; hour<=25; hour++)); do
 
@@ -277,6 +281,13 @@ for ((hour=0; hour<=25; hour++)); do
         HRRR_BC \
         "${HRRR_SRC}/${SOURCE_NAME}" \
         "${HRRR_DIR}/${TARGET_NAME}"
+
+    SOURCE_NAME="hrrr.t${BC_CYCLE}z.wrfprsf${FH2}.grib2"
+
+    stage_file \
+        HRRR_WRFPRS \
+        "${HRRR_WRFPRS_SRC}/${SOURCE_NAME}" \
+        "${HRRR_WRFPRS_DIR}/${TARGET_NAME}"
 
 done
 
@@ -295,13 +306,14 @@ ENV_FILE="${RETRO_ROOT}/retro_inputs.env"
     printf 'export GEFS_DIR=%q\n' "$GEFS_DIR"
     printf 'export HIGHRES_SST_DIR=%q\n' "$HIGHRES_SST_DIR"
     printf 'export HRRR_DIR=%q\n' "$HRRR_DIR"
+    printf 'export HRRR_WRFPRS_DIR=%q\n' "$HRRR_WRFPRS_DIR"
 } > "$ENV_FILE"
 
 # ============================================================================
 # 11. Final summary
 # ============================================================================
 
-EXPECTED=262
+EXPECTED=288
 
 TOTAL=$((CREATED + SKIPPED))
 

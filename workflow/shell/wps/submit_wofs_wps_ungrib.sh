@@ -98,9 +98,38 @@ for stage in "${STAGES[@]}"; do
         "$WPS_CONFIG" "$stage"
     )"
 
+    RESOURCES="$(
+        "$PYTHON" - "$WPS_CONFIG" "$stage" <<'PYRES'
+import sys
+import yaml
+
+with open(sys.argv[1]) as f:
+    cfg = yaml.safe_load(f)["ungrib"][sys.argv[2].lower()]
+
+defaults = {
+    "memory": "16G",
+    "walltime": (
+        "01:00:00" if sys.argv[2].upper() == "BC"
+        else "00:30:00"
+    ),
+    "partition": "u1-compute",
+    "qos": "batch",
+}
+
+print(*(cfg.get(k, v) for k, v in defaults.items()))
+PYRES
+    )"
+
+    read -r MEMORY WALLTIME PARTITION QOS <<< "$RESOURCES"
+
+    echo "UNGRIB_${stage} resources: memory=$MEMORY time=$WALLTIME partition=$PARTITION qos=$QOS"
+
     JOBID="$(sbatch --parsable \
         --export=ALL \
-        --qos=debug \
+        --partition="$PARTITION" \
+        --qos="$QOS" \
+        --mem="$MEMORY" \
+        --time="$WALLTIME" \
         --array="1-${ENS_SIZE}" \
         --job-name="wofs_ungrib_${stage}" \
         --output="$LOG_DIR/${stage}_%A_%a.out" \
