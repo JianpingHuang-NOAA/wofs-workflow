@@ -111,6 +111,9 @@ Example:
 
     bash tests/submit_post_plotting.sh YYYYMMDDHHMM
 
+SENDCOM=YES and KEEPDATA=NO are the defaults, as in the
+other POST steps.
+
 The submission controller reports PLOTTING_JOB and
 records the run directory and job ID.
 

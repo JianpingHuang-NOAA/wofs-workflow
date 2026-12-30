@@ -16,7 +16,7 @@ export PLOT_PHASE="${PLOT_PHASE:-run}"
 export PLOT_NPROC="${PLOT_NPROC:-12}"
 
 export SENDCOM="${SENDCOM:-YES}"
-export KEEPDATA="${KEEPDATA:-YES}"
+export KEEPDATA="${KEEPDATA:-NO}"
 
 if [[ ! "$PLOT_CYCLE" =~ ^[0-9]{10}(00|30)$ ]]; then
     echo "ERROR: Invalid cycle: $PLOT_CYCLE" >&2

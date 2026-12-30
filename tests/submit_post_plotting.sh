@@ -28,8 +28,8 @@ export PLOT_GEO="$(realpath -e "$PLOT_GEO")"
 
 export PLOT_FAMILIES="${PLOT_FAMILIES:-domain,timestep,member,paintball,swath,severe,hourly,qpf}"
 
-export SENDCOM="${SENDCOM:-NO}"
-export KEEPDATA="${KEEPDATA:-YES}"
+export SENDCOM="${SENDCOM:-YES}"
+export KEEPDATA="${KEEPDATA:-NO}"
 
 export PLOT_PHASE=run
 
