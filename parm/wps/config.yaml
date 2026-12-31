@@ -3,7 +3,7 @@
 geogrid:
   executable: geogrid.exe
 
-  geog_data_path: /scratch4/NCEPDEV/stmp/Jianping.Huang/geog_cb
+  geog_data_path: null  # Set WPS_GEOG_DATA_PATH at runtime.
   table_dir: fix/WPS/WOFS
 
   wrf_core: ARW
@@ -15,7 +15,7 @@ geogrid:
   truelat1: 30.0
   truelat2: 60.0
 
-  geog_data_res: modis_lakes+15s+modis_fpar+modis_lai+30s_with_lakes
+  geog_data_res: modis_lai+default
 
   interval_seconds: 3600
   io_form_geogrid: 2
@@ -34,6 +34,10 @@ ungrib:
   bc:
     ens_size: 18
     vtable: Vtable.WoFS.BCs
+    memory: 16G
+    walltime: "01:00:00"
+    partition: u1-compute
+    qos: batch
     input_pattern: wrfnat_pert_hrrr_mem{mem4}_*.grib2
     start_key: sdate_bc
     end_key: edate_bc
@@ -41,6 +45,10 @@ ungrib:
   ic:
     ens_size: 36
     vtable: Vtable.WoFS.ICs
+    memory: 16G
+    walltime: "00:30:00"
+    partition: u1-compute
+    qos: batch
     input_pattern: wrfnat_hrrre_newse_mem{mem4}_01.grib2
     start_key: sdate_ic
     end_key: edate_ic
@@ -56,14 +64,14 @@ metgrid:
     memory: 128G
     walltime: "00:30:00"
     partition: u1-compute
-    qos: debug
+    qos: batch
 
   ic:
     mpi_tasks: 12
     memory: 60G
     walltime: "00:30:00"
     partition: u1-compute
-    qos: debug
+    qos: batch
 
 # Domain-specific WRF REAL processing
 real:
@@ -76,7 +84,7 @@ real:
     memory: 24G
     walltime: "00:30:00"
     partition: u1-compute
-    qos: debug
+    qos: batch
     output: wrfbdy_d01
     p_top_requested: 2000
 
@@ -85,5 +93,5 @@ real:
     memory: 30G
     walltime: "00:30:00"
     partition: u1-compute
-    qos: debug
+    qos: batch
     output: wrfinput_d01_ic

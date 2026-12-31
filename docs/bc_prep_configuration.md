@@ -114,7 +114,7 @@ overrides.
 | METGRID_PROC | 40 |
 | REAL_NTASKS | 160 |
 | MEAN_PROC | 40 |
-| SOIL_FROM_WRFPRS | 0 |
+| SOIL_FROM_WRFPRS | 1 |
 | MIN_FILE_SIZE | 1000000000 bytes |
 | BC_PREP_MODE | regression |
 | SENDCOM | YES |
@@ -127,6 +127,11 @@ METGRID_PROC, REAL_NTASKS, MEAN_PROC, and MIN_FILE_SIZE must
 be positive integers.
 
 SOIL_FROM_WRFPRS must be either 0 or 1.
+
+The default value of 1 supplies soil temperature and soil
+moisture from HRRR WRFPRS. An explicit value of 0 retains
+the native-level soil fields and requires complete soil
+profiles for downstream WPS and REAL processing.
 
 SENDCOM and COM_OVERWRITE must be either YES or NO.
 
@@ -284,3 +289,26 @@ implementation.
 - docs/bc_prep_perturb_execution.md
 - parm/bc_prep/config.yaml
 - tests/check_bc_prep_config.py
+
+## Complete GEFS GRIB2 input requirements
+
+BC_PREP requires both complementary GEFS products,
+pgrb2a and pgrb2b, for every ensemble member and
+forecast hour.
+
+For the standard 18-member, 11-valid-time schedule,
+198 files are required from each GEFS product family.
+
+UNGRIB combines the two inputs before processing.
+METGRID must provide 32 atmospheric levels, four
+soil levels and all eight required soil temperature
+and moisture fields.
+
+REAL validates METGRID structure and compatibility
+with the configured namelist before execution.
+
+The validated retrospective input inventory contains
+486 files, including 396 GEFS GRIB2 files.
+
+See [Full-ensemble IC/BC validation](validation/run2_full_ensemble_icbc.md)
+for scientific results and regression tests.

@@ -122,6 +122,12 @@ fi
 
 echo "[PASS] REAL MPI configuration: ${REAL_NTASKS} tasks"
 
+# Reject scientifically incomplete METGRID input before REAL.
+"${WOFS_PYTHON:?WOFS_PYTHON is required}" \
+    "${HOMEwofs}/ush/validate_gefs_metgrid.py" \
+    "${METGRID_FILE}" \
+    --namelist "${WRF_NAMELIST}" || exit 1
+
 mkdir -p "${WRFPRD}"
 cd "${WRFPRD}"
 

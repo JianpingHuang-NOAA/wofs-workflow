@@ -38,3 +38,8 @@ export bzip2_ver=1.0.8
 export libtirpc_ver=1.3.3
 
 export wrf_libpng_ver=1.6.37
+
+# WPS 3.9.0.1 on Ursa:
+# Intel dmpar configuration with GRIB2 support.
+# Verified against the pinned WPS source revision.
+export WPS_CONFIG_OPTION="${WPS_CONFIG_OPTION:-19}"
