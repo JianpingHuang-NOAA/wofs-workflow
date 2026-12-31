@@ -1,0 +1,8 @@
+# NSSL packages for the WoFS POST environment, each set by its full commit hash:
+#   name @ git+https://github.com/<owner>/<repo>.git@<commit>
+#
+# Installed after requirements_post_pip.txt because monte-python needs cv2 to
+# install. Installed with --no-deps, so add any new dependencies to the conda or
+# pip files. tests/check_post_python.py reads the commits from here.
+
+monte-python @ git+https://github.com/NOAA-National-Severe-Storms-Laboratory/frdd-monte-python.git@f412b34fdf1281d725f270d08c559b152d2bc398
