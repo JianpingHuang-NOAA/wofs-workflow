@@ -95,9 +95,7 @@ if [[ "$created" == YES ]]; then
 
     # MontePython requires cv2 during metadata generation.
     "$WOFS_PYTHON" -m pip --isolated install --no-deps \
-        opencv-python-headless==4.8.1.78 \
-        numba-kdtree==0.6.0 \
-        pysolar==0.13
+        --requirement "$HOMEwofs/sorc/requirements_post_pip.txt"
 
     "$WOFS_PYTHON" - <<'PY'
 import cv2, numba_kdtree, pysolar
@@ -105,12 +103,9 @@ import pint, metpy, metpy.calc
 print("POST_PREREQUISITES_PASS")
 PY
 
-    sha=f412b34fdf1281d725f270d08c559b152d2bc398
-    url=https://github.com/NOAA-National-Severe-Storms-Laboratory/frdd-monte-python.git
-
     "$WOFS_PYTHON" -m pip --isolated install \
         --no-build-isolation --no-deps \
-        "monte-python @ git+$url@$sha"
+        --requirement "$HOMEwofs/sorc/requirements_post_nssl_packages.txt"
 
 fi
 

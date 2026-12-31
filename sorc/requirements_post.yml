@@ -1,33 +1,35 @@
+# Conda packages only. The pip packages are in requirements_post_pip.txt and
+# requirements_post_nssl_packages.txt.
 name: wofs-post
 channels:
   - conda-forge
   - nodefaults
 dependencies:
   - python=3.10.13
-  - numpy=1.22.4
-  - scipy=1.13.1
-  - netcdf4=1.6.2
-  - pyyaml=5.4.1
-  - xarray=0.21.1
-  - matplotlib-base=3.4.3
   - cartopy=0.21.1
-  - nco=5.1.5
-  - setuptools<70
-  - pandas=1.5.3
-  - scikit-image=0.20.0
-  - pyproj
-  - shapely=2.0.1
-  - joblib
-  - metpy=0.12.2
-  - importlib_resources
-  - packaging
-  - pip
-  - wheel
-  - scikit-learn=1.7.2
-  - numba=0.67.0
-  - llvmlite=0.49.0
-  - pint==0.19
   - geopandas=0.13.2
+  - importlib_resources
+  - joblib
+  - llvmlite=0.49.0
+  - matplotlib-base=3.4.3
+  - metpy=0.12.2
+  - nco=5.1.5
+  - netcdf4=1.6.2
+  - numba=0.67.0
+  - numpy=1.22.4
+  - packaging
+  - pandas=1.5.3
+  - pint==0.19
+  - pip
   - pykdtree=1.4.3
+  - pyproj
   - pyresample=1.26.1
+  - pyyaml=5.4.1
+  - scikit-image=0.20.0
+  - scikit-learn=1.7.2
+  - scipy=1.13.1
+  - setuptools<70
+  - shapely=2.0.1
   - sharppy=1.4.0
+  - wheel
+  - xarray=0.21.1

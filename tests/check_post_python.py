@@ -9,7 +9,20 @@ from pathlib import Path
 import subprocess
 import sys
 
-prefix = Path(os.environ["HOMEwofs"]).resolve() / "python_env_post"
+home = Path(os.environ["HOMEwofs"]).resolve()
+prefix = home / "python_env_post"
+
+
+def requirements(name):
+    """Return the package lines of a requirements file in sorc/."""
+    lines = (home / "sorc" / name).read_text().splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+pip_versions = dict(line.split("==") for line in requirements("requirements_post_pip.txt"))
+nssl_commits = {line.split(" @ ")[0]: line.rsplit("@", 1)[1]
+                for line in requirements("requirements_post_nssl_packages.txt")}
+
 if prefix.is_symlink() or Path(sys.prefix).resolve() != prefix:
     raise SystemExit(f"Wrong Python prefix {sys.prefix}")
 if platform.python_version() != os.environ["post_python_ver"]:
@@ -22,8 +35,8 @@ for name, version in versions.items():
         raise SystemExit(f"Unexpected {name} {mod.__version__} {mod.__file__}")
     print(name, version)
 for package, expected in {
-    "opencv-python-headless": "4.8.1.78", "numba-kdtree": "0.6.0",
-    "pysolar": "0.13", "Pint": "0.19", "MetPy": "0.12.2",
+    **pip_versions,
+    "Pint": "0.19", "MetPy": "0.12.2",
     "Shapely": "2.0.1", "geopandas": "0.13.2",
     "pandas": "1.5.3",
     "scikit-image": "0.20.0",
@@ -53,11 +66,12 @@ if importlib.util.find_spec("wrf") is not None:
     raise SystemExit("WRF-Python must not be installed in POST")
 print("POST_NO_WRF_PYTHON_PASS")
 print("POST_DIAGNOSTIC_IMPORTS_PASS")
-dist = distribution("monte-python")
-commit = json.loads(dist.read_text("direct_url.json") or "{}").get("vcs_info", {}).get("commit_id")
-if commit != "f412b34fdf1281d725f270d08c559b152d2bc398":
-    raise SystemExit(f"Unexpected MontePython commit {commit}")
-print("POST_MONTE_PASS", dist.version, commit)
+for package, expected in nssl_commits.items():
+    dist = distribution(package)
+    commit = json.loads(dist.read_text("direct_url.json") or "{}").get("vcs_info", {}).get("commit_id")
+    if commit != expected:
+        raise SystemExit(f"Unexpected {package} commit {commit}")
+    print("POST_NSSL_PACKAGE_PASS", package, dist.version, commit)
 out = subprocess.check_output([str(prefix/"bin/ncks"), "--version"],
                               stderr=subprocess.STDOUT, text=True)
 if "5.1.5" not in out:

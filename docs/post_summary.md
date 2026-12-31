@@ -28,11 +28,12 @@ The installation uses:
 - sorc/requirements_post.yml: readable scientific dependency specification.
 - sorc/requirements_post_ursa_linux64.lock: validated explicit Conda
   package inventory for Ursa Linux x86-64.
-- Explicitly versioned Pip dependencies and a pinned MontePython revision.
+- sorc/requirements_post_pip.txt: Pip package versions.
+- sorc/requirements_post_nssl_packages.txt: NSSL packages, by commit.
 - A pinned POST external revision and a locally compiled CAPE extension.
 
 The Conda lock contains 273 package builds. MontePython is installed from
-commit f412b34fdf1281d725f270d08c559b152d2bc398.
+the commit in sorc/requirements_post_nssl_packages.txt.
 WRF-Python is deliberately excluded to reproduce the reference runtime.
 
 Existing environments are validated and reused without automatically

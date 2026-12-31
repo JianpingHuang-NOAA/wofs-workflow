@@ -1,0 +1,10 @@
+# Pip packages for the WoFS POST environment (python_env_post).
+#
+# The conda packages are in requirements_post_ursa_linux64.lock, which cannot
+# list pip packages. sorc/install_post_python.sh installs these with --no-deps
+# so pip does not replace the conda packages. tests/check_post_python.py reads
+# the versions from here.
+
+opencv-python-headless==4.8.1.78
+numba-kdtree==0.6.0
+pysolar==0.13
