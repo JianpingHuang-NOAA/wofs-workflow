@@ -52,10 +52,10 @@ OBS_INPUT::
     okmeso.mdf      oktd         null        oktd      1.0      0       0         0.125
     okmeso.mdf      okuv         null        okuv      1.0      0       0         0.125
     okmeso.mdf      okps         null        okps      1.0      0       0         0.125
-    dbzobs.nc       dbz          null        dbz       1.0      0       0         0.04166666667 
-    vrobs.nc        rw           null        rw        1.0      0       0         0.11666666667 
+    dbzobs.nc       dbz          null        dbz       1.0      0       0         0.04166666667
+    vrobs.nc        rw           null        rw        1.0      0       0         0.11666666667
     cwpobs.nc       cwp          null        cwp       1.0      0       0         0.30
-    goes.nc         abi          g16         abi_g16   0.0      0       0         0.125 
+    goes.nc         abi          g16         abi_g16   0.0      0       0         0.125
 ::
  &SUPEROB_RADAR
    del_azimuth=5.,del_elev=0.25,del_range=5000.,del_time=.5,elev_angle_max=5.,minnum=50,range_max=100000.,
