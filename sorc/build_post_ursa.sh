@@ -5,6 +5,9 @@ source "${HOMEwofs:?}/ush/activate_post_python.sh" --activate
 set -u
 src="${HOMEwofs:?}/sorc/POST"
 pin=$(bash "$HOMEwofs/ush/post_pin.sh")
+# Download POST if it is not here yet.
+[[ -e "$src" ]] ||
+    "$HOMEwofs/manage_externals/checkout_externals" POST
 # Download the commit if this copy of POST does not have it yet.
 git -C "$src" cat-file -e "$pin^{commit}" 2>/dev/null || git -C "$src" fetch origin
 prefix="$HOMEwofs/sorc/.post-install"

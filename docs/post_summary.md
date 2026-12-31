@@ -8,7 +8,7 @@ The workflow snapshots parm/post/run_config.yaml at submission.
 ## Installation
 
 Use a clean Ursa Bash shell with modules, gcc and gfortran available.
-Check out the pinned POST external through Externals.cfg before installation.
+The installer downloads the POST source to sorc/POST if it is missing.
 
 From the workflow root run:
 
