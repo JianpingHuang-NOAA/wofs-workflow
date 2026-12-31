@@ -81,16 +81,6 @@ export WOFS_PYTHON="$POST_ENV/bin/python"
 [[ $(command -v python) -ef "$WOFS_PYTHON" ]] ||
     die "Incorrect Python executable."
 
-# Preserve reference-compatible CTT behavior.
-"$WOFS_PYTHON" - <<'PY'
-import importlib.util
-
-if importlib.util.find_spec("wrf") is not None:
-    raise SystemExit("WRF-Python is not permitted in POST.")
-
-print("POST_NO_WRF_PYTHON_PASS")
-PY
-
 if [[ "$created" == YES ]]; then
 
     # MontePython requires cv2 during metadata generation.

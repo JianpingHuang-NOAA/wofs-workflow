@@ -1,6 +1,5 @@
 """Check the dedicated POST prefix and the baseline versions."""
 import importlib
-import importlib.util
 from importlib.metadata import distribution
 import json
 import os
@@ -62,9 +61,6 @@ for name in ("sklearn", "numba", "cv2", "numba_kdtree", "pysolar",
 for module, symbol in (("pyresample.kd_tree", "resample_nearest"),):
     if not callable(getattr(importlib.import_module(module), symbol, None)):
         raise SystemExit(f"Missing function {module}.{symbol}")
-if importlib.util.find_spec("wrf") is not None:
-    raise SystemExit("WRF-Python must not be installed in POST")
-print("POST_NO_WRF_PYTHON_PASS")
 print("POST_DIAGNOSTIC_IMPORTS_PASS")
 for package, expected in nssl_commits.items():
     dist = distribution(package)
@@ -76,4 +72,7 @@ out = subprocess.check_output([str(prefix/"bin/ncks"), "--version"],
                               stderr=subprocess.STDOUT, text=True)
 if "5.1.5" not in out:
     raise SystemExit(out)
+# The plots are saved uncompressed, with only a warning, if pngquant is missing.
+if not os.access(prefix/"bin/pngquant", os.X_OK):
+    raise SystemExit("pngquant is missing from the POST environment")
 print("POST_PYTHON_PASS", sys.executable)

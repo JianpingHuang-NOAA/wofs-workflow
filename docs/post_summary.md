@@ -32,9 +32,9 @@ The installation uses:
 - sorc/requirements_post_nssl_packages.txt: NSSL packages, by commit.
 - A pinned POST external revision and a locally compiled CAPE extension.
 
-The Conda lock contains 273 package builds. MontePython is installed from
+The Conda lock contains 275 package builds. MontePython is installed from
 the commit in sorc/requirements_post_nssl_packages.txt.
-WRF-Python is deliberately excluded to reproduce the reference runtime.
+POST does not use WRF-Python.
 
 Existing environments are validated and reused without automatically
 updating packages. The --post-check option validates an existing

@@ -21,6 +21,7 @@ dependencies:
   - pandas=1.5.3
   - pint==0.19
   - pip
+  - pngquant=2.17.0
   - pykdtree=1.4.3
   - pyproj
   - pyresample=1.26.1
