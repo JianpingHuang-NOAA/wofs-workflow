@@ -218,11 +218,11 @@ stage_file \
     "${IC_INPUT_ROOT}/${FILENAME}"
 
 # ============================================================================
-# 7. Stage GEFS pgrb2b inputs
+# 7. Stage GEFS pgrb2a and pgrb2b inputs
 # ============================================================================
 
 echo
-echo "===== Stage GEFS pgrb2b inputs ====="
+echo "===== Stage GEFS pgrb2a and pgrb2b inputs ====="
 
 for ((member=1; member<=18; member++)); do
 
@@ -232,17 +232,18 @@ for ((member=1; member<=18; member++)); do
 
         printf -v FH3 '%03d' "$hour"
 
-        SOURCE_NAME="gep${MEM2}.t${GEFS_CYCLE}z.pgrb2b.0p50.f${FH3}"
-
-        # Match exwofs_bc_prep_ungrib.sh:
-        # GEFS_FILE_5=${GEFS_INIT_YJH}00000${FCST_HOUR}
-
         TARGET_NAME="${GEFS_YJH}00000${hour}"
 
-        stage_file \
-            GEFS_b \
-            "${GEFS_SRC}/${SOURCE_NAME}" \
-            "${GEFS_DIR}/pgrb2b/gep${MEM2}/${TARGET_NAME}"
+        for part in a b; do
+
+            SOURCE_NAME="gep${MEM2}.t${GEFS_CYCLE}z.pgrb2${part}.0p50.f${FH3}"
+
+            stage_file \
+                "GEFS_${part}" \
+                "${GEFS_SRC}/${SOURCE_NAME}" \
+                "${GEFS_DIR}/pgrb2${part}/gep${MEM2}/${TARGET_NAME}"
+
+        done
 
     done
 
@@ -313,7 +314,7 @@ ENV_FILE="${RETRO_ROOT}/retro_inputs.env"
 # 11. Final summary
 # ============================================================================
 
-EXPECTED=288
+EXPECTED=486
 
 TOTAL=$((CREATED + SKIPPED))
 

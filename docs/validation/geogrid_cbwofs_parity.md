@@ -203,3 +203,14 @@ RUN2 for the same CSP domain configuration.
 - Document the geographical path-length workaround.
 - Complete full-ensemble ICBC validation.
 
+## Subsequent RUN2 integration validation
+
+The recovered geographical configuration was adopted
+for the full-ensemble RUN2 IC/BC experiment.
+
+The regional METGRID and REAL stages subsequently
+completed for all IC and BC members.
+
+See [Full-ensemble IC/BC validation](run2_full_ensemble_icbc.md)
+for the downstream validation results and scientific
+comparison scope.

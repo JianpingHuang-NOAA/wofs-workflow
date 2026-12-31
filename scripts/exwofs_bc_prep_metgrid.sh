@@ -334,6 +334,10 @@ fi
 # ----------------------------------------------------------------------------
 echo
 echo "============================================================"
+"${WOFS_PYTHON:?WOFS_PYTHON is required}" \
+    "${HOMEwofs}/ush/validate_gefs_metgrid.py" \
+    "${WPSPRD}/${METGRID_OUTPUT}" || exit 1
+
 echo "METGRID completed successfully."
 echo "============================================================"
 echo "Output:"

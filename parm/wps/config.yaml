@@ -64,14 +64,14 @@ metgrid:
     memory: 128G
     walltime: "00:30:00"
     partition: u1-compute
-    qos: debug
+    qos: batch
 
   ic:
     mpi_tasks: 12
     memory: 60G
     walltime: "00:30:00"
     partition: u1-compute
-    qos: debug
+    qos: batch
 
 # Domain-specific WRF REAL processing
 real:
@@ -84,7 +84,7 @@ real:
     memory: 24G
     walltime: "00:30:00"
     partition: u1-compute
-    qos: debug
+    qos: batch
     output: wrfbdy_d01
     p_top_requested: 2000
 
@@ -93,5 +93,5 @@ real:
     memory: 30G
     walltime: "00:30:00"
     partition: u1-compute
-    qos: debug
+    qos: batch
     output: wrfinput_d01_ic

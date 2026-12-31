@@ -394,7 +394,29 @@ fi
 
 GEFS_INIT_YJH="$(date -u -d "${GEFS_INIT_ISO}" +%y%j%H)"
 
-GEFS_MEMBER_DIR="${GEFS_DIR}/pgrb2b/gep${MEMBER}"
+# Resolve both complementary GEFS GRIB2 products.
+resolve_gefs_input() {
+    local part="$1"
+    local dir="${GEFS_DIR}/pgrb2${part}/gep${MEMBER}"
+    local candidate
+
+    for candidate in \
+        "${dir}/${GEFS_INIT_YJH}00000${FCST_HOUR}" \
+        "${dir}/${GEFS_INIT_YJH}0000${FCST_HOUR}"
+    do
+        if [[ -f "${candidate}" &&
+              -r "${candidate}" &&
+              -s "${candidate}" ]]; then
+            printf '%s\n' "${candidate}"
+            return 0
+        fi
+    done
+
+    echo "ERROR: Missing GEFS pgrb2${part} input" >&2
+    echo "MEMBER=${MEMBER} FCST_HOUR=${FCST_HOUR}" >&2
+    echo "DIRECTORY=${dir}" >&2
+    return 1
+}
 
 #MEMBER_WORK="${GEFS_WORK}/${GEFS_INIT}/mem${MEMBER}"
 #mkdir -p "${MEMBER_WORK}"
@@ -416,27 +438,9 @@ for GEFS_VALID_TIME in "${GEFS_CYCLE_LIST[@]}"; do
     # forms, so check both formats.
     # ------------------------------------------------------------------------
 
-    GEFS_FILE_5="${GEFS_MEMBER_DIR}/${GEFS_INIT_YJH}00000${FCST_HOUR}"
-    GEFS_FILE_4="${GEFS_MEMBER_DIR}/${GEFS_INIT_YJH}0000${FCST_HOUR}"
+    GEFS_INPUT_A="$(resolve_gefs_input a)" || exit 1
+    GEFS_INPUT_B="$(resolve_gefs_input b)" || exit 1
 
-    if [[ -f "${GEFS_FILE_5}" ]]; then
-
-        GEFS_INPUT="${GEFS_FILE_5}"
-
-    elif [[ -f "${GEFS_FILE_4}" ]]; then
-
-        GEFS_INPUT="${GEFS_FILE_4}"
-
-    else
-
-        echo "ERROR: GEFS input file not found."
-        echo "  Tried:"
-        echo "    ${GEFS_FILE_5}"
-        echo "    ${GEFS_FILE_4}"
-
-        exit 1
-
-    fi
 
     # ------------------------------------------------------------------------
     # Work directories for this member and valid time
@@ -473,6 +477,26 @@ for GEFS_VALID_TIME in "${GEFS_CYCLE_LIST[@]}"; do
         "s|^[[:space:]]*fg_name[[:space:]]*=.*| fg_name = 'GFSENS',|" \
         namelist.wps
 
+    # Match the scientifically validated B09 input preparation.
+    rm -f gefs_combined.grib2.tmp gefs_combined.grib2
+
+    cat "${GEFS_INPUT_A}" "${GEFS_INPUT_B}" \
+        > gefs_combined.grib2.tmp || exit 1
+
+    EXPECTED_BYTES=$(( $(stat -Lc %s "${GEFS_INPUT_A}") +
+                       $(stat -Lc %s "${GEFS_INPUT_B}") ))
+
+    ACTUAL_BYTES="$(stat -c %s gefs_combined.grib2.tmp)"
+
+    if [[ "${ACTUAL_BYTES}" -ne "${EXPECTED_BYTES}" ]]; then
+        echo "ERROR: Incomplete combined GEFS GRIB2 file" >&2
+        exit 1
+    fi
+
+    mv gefs_combined.grib2.tmp gefs_combined.grib2
+
+    GEFS_INPUT="${UNGRIB_WORK}/gefs_combined.grib2"
+
     ln -sf "${GEFS_INPUT}" GRIBFILE.AAA
 
     ln -sf "${WPS_NAMELIST%/*}/Vtable.GFSENS" Vtable
@@ -484,7 +508,10 @@ for GEFS_VALID_TIME in "${GEFS_CYCLE_LIST[@]}"; do
     echo "FCST_HOUR=${FCST_HOUR}"
     echo "GEFS_VALID_TIME=${GEFS_VALID_TIME}"
     echo "GEFS_VALID_TIME_WPS=${GEFS_VALID_TIME_WPS}"
+    echo "GEFS_INPUT_A=${GEFS_INPUT_A}"
+    echo "GEFS_INPUT_B=${GEFS_INPUT_B}"
     echo "GEFS_INPUT=${GEFS_INPUT}"
+    echo "COMBINED_BYTES=${ACTUAL_BYTES}"
     echo "GRIBFILE.AAA -> $(readlink GRIBFILE.AAA)"
     echo "Vtable -> $(readlink Vtable)"
     echo "------------------------------------------------------------"

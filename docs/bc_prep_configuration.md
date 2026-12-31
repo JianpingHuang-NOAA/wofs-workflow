@@ -289,3 +289,26 @@ implementation.
 - docs/bc_prep_perturb_execution.md
 - parm/bc_prep/config.yaml
 - tests/check_bc_prep_config.py
+
+## Complete GEFS GRIB2 input requirements
+
+BC_PREP requires both complementary GEFS products,
+pgrb2a and pgrb2b, for every ensemble member and
+forecast hour.
+
+For the standard 18-member, 11-valid-time schedule,
+198 files are required from each GEFS product family.
+
+UNGRIB combines the two inputs before processing.
+METGRID must provide 32 atmospheric levels, four
+soil levels and all eight required soil temperature
+and moisture fields.
+
+REAL validates METGRID structure and compatibility
+with the configured namelist before execution.
+
+The validated retrospective input inventory contains
+486 files, including 396 GEFS GRIB2 files.
+
+See [Full-ensemble IC/BC validation](validation/run2_full_ensemble_icbc.md)
+for scientific results and regression tests.

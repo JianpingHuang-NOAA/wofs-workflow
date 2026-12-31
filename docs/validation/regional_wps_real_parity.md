@@ -344,3 +344,19 @@ Result: PASS.
 
 This test verifies submission argument propagation.
 It does not establish full-ensemble resource performance.
+
+## Subsequent full-ensemble validation
+
+The member 01 validation described above was followed
+by the full-ensemble RUN2 reproduction experiment
+for 2026110215 CSP.
+
+All 36 regional REAL IC products and 18 regional REAL
+BC products passed validation. Regional UNGRIB,
+METGRID and REAL production QOS defaults are now
+batch.
+
+See [Full-ensemble IC/BC validation](run2_full_ensemble_icbc.md)
+for the expanded validation scope, GEFS preprocessing
+corrections, scientific comparison and remaining
+exceptions.
