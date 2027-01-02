@@ -75,10 +75,16 @@ The implementation includes:
 - WRF boundary updates and additive noise.
 - Short WRF cycling integrations.
 - Four NCO-style stages under `workflow/shell/gsi-enkf/`.
-- Common observation preparation and configurable `KEEPDATA=YES/NO`.
+- Explicit cycle-dependent observation selection.
+- Validated observation snapshots.
+- PREPBUFR and OKMesonet observation handling.
+- ABI G16 observation and diagnostic consistency.
+- Configurable `KEEPDATA=YES/NO`.
 - Direct Slurm dependencies via optional `ush/run_da_cycling.sh`.
 
 ### Development validation
+
+See the [RUN240 scientific validation](docs/run240_da_validation.md) for the updated GSI/EnKF evaluation against cb-WoFS.
 
 | Parameter | Value |
 |---|---|

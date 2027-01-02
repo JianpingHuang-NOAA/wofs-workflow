@@ -9,7 +9,9 @@ from datetime import datetime
 from pathlib import Path
 
 PRODUCTS = {'dbz': ('dbzobs', 'dbzobs.nc'), 'vr': ('vrobs', 'vrobs.nc'),
-            'cwp': ('cwpobs', 'cwpobs.nc'), 'abi': ('goes', 'abig19.nc')}
+            'cwp': ('cwpobs', 'cwpobs.nc'), 'abi': ('goes', 'goes.nc'),
+            'okmeso': ('okmeso', 'okmeso.mdf'),
+            'prepbufr': ('prepbufr', 'prepbufr')}
 
 
 def selection(path, cycle):
@@ -25,6 +27,8 @@ def selection(path, cycle):
             raise ValueError(f'Invalid or duplicate selection: {line}')
         if 'dbz' not in types:
             raise ValueError('DBZ is required by the current reflectivity/noise workflow')
+        if 'prepbufr' in types and time[-2:] != '15':
+            raise ValueError(f'PREPBUFR requires HH:15: {time}')
         rows[time] = set(types)
     if cycle not in rows:
         raise ValueError(f'No observation selection for {cycle}')
@@ -40,15 +44,18 @@ def filtered_namelist(path, selected):
     b = next(i for i in range(a+1, len(lines)) if lines[i].strip() == '::')
     allowed = {v[1] for v in PRODUCTS.values()}
     found = set()
+    seen_rows = set()
     table = []
     for line in lines[a+1:b]:
         s = line.strip()
         if not s or s.startswith('!'):
             table.append(line)
             continue
-        name = s.split()[0]
-        if name not in allowed or name in found:
+        key = tuple(s.split()[:4])
+        name = key[0]
+        if len(key) != 4 or name not in allowed or key in seen_rows:
             raise ValueError(f'Unexpected or duplicate observation table row: {line}')
+        seen_rows.add(key)
         found.add(name)
         if name in selected:
             table.append(line)
@@ -132,14 +139,36 @@ def main():
     for kind, (product, name) in PRODUCTS.items():
         if kind not in types:
             continue
-        root = a.radar / a.cycle if kind in ('dbz', 'vr') else a.satellite
-        src = root / f'{a.cycle[-4:]}-{product}.nc'
+        if kind in ('okmeso', 'prepbufr'):
+            conventional = os.environ.get('DA_CONVENTIONAL_INPUT_DIR')
+            if not conventional:
+                raise ValueError('DA_CONVENTIONAL_INPUT_DIR is required')
+            src = Path(conventional) / a.cycle / name
+        else:
+            if kind in ('dbz', 'vr'):
+                root = a.radar / a.cycle
+            else:
+                root = a.satellite / a.cycle
+                if not root.is_dir():
+                    root = a.satellite
+            src = root / f'{a.cycle[-4:]}-{product}.nc'
         if not src.is_file() or not src.stat().st_size or not os.access(src, os.R_OK):
             raise ValueError(f'Missing selected observation: {src}')
         files[name] = src
     if 'abi' in types and os.environ.get('GSI_ABI_INPUT_CONFIRMED') != 'YES':
         raise ValueError('ABI requires GSI_ABI_INPUT_CONFIRMED=YES')
     namelist = filtered_namelist(a.template, set(files))
+
+    if 'okmeso' in types:
+        geoinfo = os.environ.get('DA_OKMESO_GEOINFO')
+        if not geoinfo:
+            raise ValueError('DA_OKMESO_GEOINFO is required')
+
+        src = Path(geoinfo)
+        if not src.is_file() or not src.stat().st_size or not os.access(src, os.R_OK):
+            raise ValueError(f'Invalid Mesonet metadata: {src}')
+
+        files['geoinfo.csv'] = src
     if a.output is not None:
         if a.output.exists() or a.output.is_symlink():
             validate_existing_snapshot(a.output, files, namelist)

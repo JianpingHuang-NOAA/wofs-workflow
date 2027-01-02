@@ -43,6 +43,12 @@ COM_CASE="$COMROOT/wofs.$PDY/$cyc/$region"
 
 SOURCE_CONFIG="${DA_ACCEPTANCE_SOURCE_CONFIG:-$COM_CASE/realtime.cfg.$PDY.$region}"
 
+# Use the same explicit observation selection as the DA driver.
+[[ -s "${DA_OBS_SELECTION_FILE:-}" ]] ||
+    die "Explicit DA observation selection file is required"
+
+export DA_OBS_SELECTION_FILE="$(realpath -e -- "$DA_OBS_SELECTION_FILE")"
+
 export DA_DRY_RUN="${DA_DRY_RUN:-YES}"
 [[ "$DA_DRY_RUN" == YES || "$DA_DRY_RUN" == NO ]] ||
     die "Invalid DA_DRY_RUN"
@@ -158,15 +164,8 @@ for member in range(1, int(updated["ENS_SIZE"]) + 1):
     require_file(Path(updated["REAL_IC_COM_DIR"]) / f"mem{member:02d}/wrfinput_d01_ic")
 for member in range(1, int(updated["HRRRE_BCS"]) + 1):
     require_file(Path(updated["REAL_BC_COM_DIR"]) / f"mem{member:02d}/wrfbdy_d01")
-for cycle in cycles:
-    time = cycle["analysis_time"]
-    hhmm = time[-4:]
-    radar = Path(updated["DA_RADAR_INPUT_DIR"]) / time
-    sat = Path(updated["DA_SAT_INPUT_DIR"])
-    for product in ("dbzobs", "vrobs"):
-        require_file(radar / f"{hhmm}-{product}.nc")
-    for product in ("cwpobs", "goes"):
-        require_file(sat / f"{hhmm}-{product}.nc")
+# Selected observations are validated by the shared DA cycling
+# preflight. Do not require unselected observation products.
 
 # Retain comments, order and unchanged assignments from the source file.
 lines = []
@@ -185,7 +184,7 @@ with target.open("x") as out:
 if read_config(target) != updated:
     raise ValueError("Generated configuration does not match expected values")
 print("[PASS] Acceptance configuration:", target)
-print("[PASS] Input files present and nonempty")
+print("[PASS] IC/BC input files present and nonempty")
 print("[PASS] Original configuration preserved")
 PYCONFIG
 

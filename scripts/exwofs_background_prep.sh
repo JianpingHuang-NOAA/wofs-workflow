@@ -17,6 +17,9 @@ die() {
     die "Usage: $0 DA_RUNTIME_CONFIG ANALYSIS_TIME"
 
 : "${HOMEwofs:?}"
+[[ -s "${DA_OBS_SELECTION_FILE:-}" ]] ||
+    die "Explicit DA observation selection file is required"
+
 : "${WOFS_PYTHON:?}"
 
 RUNTIME_CONFIG="$(realpath -e "$1")"
@@ -225,33 +228,14 @@ require_members "$BACKGROUND_DIR"
 # Stage one immutable observation snapshot per cycle, using the exact
 # filenames expected by the existing GSI observation operators.
 OBS_DIR="$CYCLE_DIR/OBS_INPUT"
-if [[ -n "${DA_OBS_SELECTION_FILE:-}" ]]; then
-    PARM_EXPORT="$("$WOFS_PYTHON" "$READER" "$RUNTIME_CONFIG" --format shell --keys PARMgsi)"
-    eval "$PARM_EXPORT"
-    "$WOFS_PYTHON" "$HOMEwofs/ush/prepare_da_observations.py" \
-        "$DA_OBS_SELECTION_FILE" "$ANALYSIS_TIME" "$DA_RADAR_INPUT_DIR" \
-        "$DA_SAT_INPUT_DIR" "$PARMgsi/wofs_gsiparm.anl" "$OBS_DIR"
-else
-if [[ ! -d "$OBS_DIR" ]]; then
-    mkdir "$DATA/obs_input"
-    cp -L -- "$DBZ_FILE" "$DATA/obs_input/dbzobs.nc"
-    cp -L -- "$DA_RADAR_INPUT_DIR/$ANALYSIS_TIME/${HHMM}-vrobs.nc" "$DATA/obs_input/vrobs.nc"
-    cp -L -- "$DA_SAT_INPUT_DIR/${HHMM}-cwpobs.nc" "$DATA/obs_input/cwpobs.nc"
-    cp -L -- "$DA_SAT_INPUT_DIR/${HHMM}-goes.nc" "$DATA/obs_input/abig19.nc"
-    for file in dbzobs.nc vrobs.nc cwpobs.nc abig19.nc; do
-        require_file "$DATA/obs_input/$file"
-    done
-    obs_stage="$(mktemp -d "$CYCLE_DIR/.obs_input.XXXXXXXX")"
-    cp -p -- "$DATA/obs_input/"*.nc "$obs_stage/"
-    chmod a-w "$obs_stage/"*.nc
-    chmod 2755 "$obs_stage"
-    mv -nT -- "$obs_stage" "$OBS_DIR"
-    [[ ! -e "$obs_stage" ]] || die "OBS_INPUT publication failed"
-fi
-for file in dbzobs.nc vrobs.nc cwpobs.nc abig19.nc; do
-    require_file "$OBS_DIR/$file"
-done
-fi
+
+PARM_EXPORT="$("$WOFS_PYTHON" "$READER" "$RUNTIME_CONFIG" --format shell --keys PARMgsi)"
+eval "$PARM_EXPORT"
+
+"$WOFS_PYTHON" "$HOMEwofs/ush/prepare_da_observations.py" \
+    "$DA_OBS_SELECTION_FILE" "$ANALYSIS_TIME" "$DA_RADAR_INPUT_DIR" \
+    "$DA_SAT_INPUT_DIR" "$PARMgsi/wofs_gsiparm.anl" "$OBS_DIR"
+
 echo "DA_OBSERVATION_INPUTS_READY"
 
 #-----------------------------------------------------------------------

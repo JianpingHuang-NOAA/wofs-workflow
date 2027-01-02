@@ -77,6 +77,8 @@ if [[ ! "$ANALYSIS_TIME" =~ ^[0-9]{12}$ ]]; then
     exit 1
 fi
 
+MM="${ANALYSIS_TIME:10:2}"
+
 printf '%s\n' "$ANALYSIS_TIME" > idate.input
 
 echo "[INFO] GSI analysis time: $ANALYSIS_TIME"
@@ -113,7 +115,14 @@ if [[ -s "${GSI_OBS_SELECTION:-/nonexistent}" ]]; then
             dbzobs.nc) link_observation "$GSI_DBZ_INPUT" "$name" ;;
             vrobs.nc) link_observation "$GSI_VR_INPUT" "$name" ;;
             cwpobs.nc) link_observation "$GSI_CWP_INPUT" "$name" ;;
-            abig19.nc)
+            #Please define GSI_PREPBUFR_INPUT and GSI_OKMESO_INPUT and double check GSI_ABI_INPUT
+	    prepbufr)
+                [[ "$MM" == "15" ]] || die "PREPBUFR requires HH:15"
+                link_observation "$GSI_PREPBUFR_INPUT" "$name"
+                ;;
+	    okmeso.mdf) link_observation "$GSI_OKMESO_INPUT" "$name" ;;
+            geoinfo.csv) link_observation "$GSI_GEOINFO_INPUT" "$name" ;;
+	    goes.nc)
                 [[ "${GSI_ABI_INPUT_CONFIRMED:-NO}" == YES ]] || die "ABI input not confirmed"
                 link_observation "$GSI_ABI_INPUT" "$name" ;;
             *) die "Invalid selected observation: $name" ;;
@@ -126,12 +135,19 @@ link_observation "$GSI_VR_INPUT" vrobs.nc
 
 link_observation "$GSI_CWP_INPUT" cwpobs.nc
 
+link_observation "$GSI_OKMESO_INPUT" okmeso.mdf
+link_observation "$GSI_GEOINFO_INPUT" geoinfo.csv
+
+if [[ "$MM" == "15" ]]; then
+    link_observation "$GSI_PREPBUFR_INPUT" prepbufr
+fi
+
 # ABI input compatibility must be confirmed before execution.
 # Do not silently rename an unverified satellite product.
 
 if [[ "${GSI_ABI_INPUT_CONFIRMED:-NO}" == YES ]]; then
 
-    link_observation "$GSI_ABI_INPUT" abig19.nc
+    link_observation "$GSI_ABI_INPUT" goes.nc
 
 else
 
@@ -295,6 +311,12 @@ for type in conv abi_g16 abi_g18 abi_g19; do
     echo "[PASS] Collected $output"
 
 done
+
+if [[ -s "${GSI_OBS_SELECTION:-/nonexistent}" ]] &&
+   grep -Fxq goes.nc "$GSI_OBS_SELECTION"; then
+    [[ -s "diag_abi_g16_ges.${ANALYSIS_TIME}.mem${ensmem}" ]] ||
+        die "Selected ABI observation missing abi_g16 diagnostic"
+fi
 
 #-----------------------------------------------------------------------
 # 9. Publish member diagnostics.

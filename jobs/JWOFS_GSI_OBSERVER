@@ -204,18 +204,27 @@ export GSI_VR_INPUT="$DA_CYCLE_DIR/OBS_INPUT/vrobs.nc"
 
 export GSI_CWP_INPUT="$DA_CYCLE_DIR/OBS_INPUT/cwpobs.nc"
 
-export GSI_ABI_INPUT="$DA_CYCLE_DIR/OBS_INPUT/abig19.nc"
+export GSI_ABI_INPUT="$DA_CYCLE_DIR/OBS_INPUT/goes.nc"
+export GSI_OKMESO_INPUT="$DA_CYCLE_DIR/OBS_INPUT/okmeso.mdf"
+export GSI_GEOINFO_INPUT="$DA_CYCLE_DIR/OBS_INPUT/geoinfo.csv"
+export GSI_PREPBUFR_INPUT="$DA_CYCLE_DIR/OBS_INPUT/prepbufr"
 
 export GSI_NAMELIST="$PARMgsi/wofs_gsiparm.anl"
 export GSI_OBS_SELECTION="$DA_CYCLE_DIR/OBS_INPUT/selected.txt"
-obs_required=("$GSI_DBZ_INPUT" "$GSI_VR_INPUT" "$GSI_CWP_INPUT")
+[[ -s "$GSI_OBS_SELECTION" ]] || die "Explicit observation snapshot required"
+obs_required=("$GSI_DBZ_INPUT")
 if [[ -n "${DA_OBS_SELECTION_FILE:-}" || -e "$GSI_OBS_SELECTION" ]]; then
     [[ -s "$GSI_OBS_SELECTION" ]] || die "Missing observation selection snapshot"
     export GSI_NAMELIST="$DA_CYCLE_DIR/OBS_INPUT/gsiparm.anl"
     obs_required=("$GSI_DBZ_INPUT")
+    if grep -Fxq okmeso.mdf "$GSI_OBS_SELECTION"; then
+        grep -Fxq geoinfo.csv "$GSI_OBS_SELECTION" ||
+            die "Missing selected OKMesonet station metadata"
+    fi
+
     while IFS= read -r name; do
         case "$name" in
-            dbzobs.nc|vrobs.nc|cwpobs.nc|abig19.nc)
+            dbzobs.nc|vrobs.nc|cwpobs.nc|goes.nc|okmeso.mdf|prepbufr|geoinfo.csv)
                 obs_required+=("$DA_CYCLE_DIR/OBS_INPUT/$name") ;;
             *) die "Invalid selected observation: $name" ;;
         esac

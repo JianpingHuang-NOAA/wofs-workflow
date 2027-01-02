@@ -185,18 +185,21 @@ DRY_RUN="${DA_DRY_RUN:-YES}"
 [[ "$DRY_RUN" == YES || "$DRY_RUN" == NO ]] ||
     die "Invalid DA_DRY_RUN"
 
-# Explicit selection is intended for archived cases with staged observations.
+# Explicit cycle-dependent observation selection is required.
 # Validate every requested cycle before submitting any jobs.
-if [[ -n "${DA_OBS_SELECTION_FILE:-}" ]]; then
-    export DA_OBS_SELECTION_FILE="$(realpath -e -- "$DA_OBS_SELECTION_FILE")"
-    parm_export="$("$WOFS_PYTHON" "$READER" "$RUNTIME_CONFIG" --format shell --keys PARMgsi)"
-    eval "$parm_export"
-    for time in "${CYCLES[@]}"; do
-        "$WOFS_PYTHON" "$HOMEwofs/ush/prepare_da_observations.py" \
-            "$DA_OBS_SELECTION_FILE" "$time" "$DA_RADAR_INPUT_DIR" \
-            "$DA_SAT_INPUT_DIR" "$PARMgsi/wofs_gsiparm.anl"
-    done
-fi
+[[ -s "${DA_OBS_SELECTION_FILE:-}" ]] ||
+    die "Explicit DA observation selection file is required"
+
+export DA_OBS_SELECTION_FILE="$(realpath -e -- "$DA_OBS_SELECTION_FILE")"
+
+parm_export="$("$WOFS_PYTHON" "$READER" "$RUNTIME_CONFIG" --format shell --keys PARMgsi)"
+eval "$parm_export"
+
+for time in "${CYCLES[@]}"; do
+    "$WOFS_PYTHON" "$HOMEwofs/ush/prepare_da_observations.py" \
+        "$DA_OBS_SELECTION_FILE" "$time" "$DA_RADAR_INPUT_DIR" \
+        "$DA_SAT_INPUT_DIR" "$PARMgsi/wofs_gsiparm.anl"
+done
 
 # Check development authorization before submitting any jobs.
 
@@ -211,10 +214,6 @@ if [[ "$DRY_RUN" == NO ]]; then
             die "Required confirmation: $flag=YES"
 
     done
-
-    if [[ -z "${DA_OBS_SELECTION_FILE:-}" ]]; then
-        [[ "${GSI_ABI_INPUT_CONFIRMED:-NO}" == YES ]] || die "Required confirmation: GSI_ABI_INPUT_CONFIRMED=YES"
-    fi
 
     if (( ${#CYCLES[@]} > 1 )) || [[ "$ADVANCE_LAST" == YES ]]; then
 
