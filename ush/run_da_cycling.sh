@@ -187,6 +187,9 @@ DRY_RUN="${DA_DRY_RUN:-YES}"
 
 # Explicit selection is intended for archived cases with staged observations.
 # Validate every requested cycle before submitting any jobs.
+[[ -s "${DA_OBS_SELECTION_FILE:-}" ]] ||
+    die "Explicit DA observation selection file is required"
+
 if [[ -n "${DA_OBS_SELECTION_FILE:-}" ]]; then
     export DA_OBS_SELECTION_FILE="$(realpath -e -- "$DA_OBS_SELECTION_FILE")"
     parm_export="$("$WOFS_PYTHON" "$READER" "$RUNTIME_CONFIG" --format shell --keys PARMgsi)"

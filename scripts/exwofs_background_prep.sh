@@ -17,6 +17,9 @@ die() {
     die "Usage: $0 DA_RUNTIME_CONFIG ANALYSIS_TIME"
 
 : "${HOMEwofs:?}"
+[[ -s "${DA_OBS_SELECTION_FILE:-}" ]] ||
+    die "Explicit DA observation selection file is required"
+
 : "${WOFS_PYTHON:?}"
 
 RUNTIME_CONFIG="$(realpath -e "$1")"

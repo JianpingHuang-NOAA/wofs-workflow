@@ -155,7 +155,7 @@ fi
 
 echo "===== Calculate ensemble-mean innovations ====="
 
-OBSTYPES=(conv abi_g16 abi_g18 abi_g19)
+OBSTYPES=(conv abi_g16)
 if [[ "${ENKF_EXPECT_ABI:-YES}" == NO ]]; then
     OBSTYPES=(conv)
 fi
@@ -184,12 +184,7 @@ for OBTYPE in "${OBSTYPES[@]}"; do
 
     if (( available == 0 )); then
 
-        [[ "$OBTYPE" != conv ]] || \
-            die "Missing conventional diagnostics"
-
-        echo "[INFO] No $OBTYPE diagnostics available"
-
-        continue
+        die "Missing required diagnostics for $OBTYPE"
 
     fi
 

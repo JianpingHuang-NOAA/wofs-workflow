@@ -117,9 +117,11 @@ if [[ -s "${GSI_OBS_SELECTION:-/nonexistent}" ]]; then
             cwpobs.nc) link_observation "$GSI_CWP_INPUT" "$name" ;;
             #Please define GSI_PREPBUFR_INPUT and GSI_OKMESO_INPUT and double check GSI_ABI_INPUT
 	    prepbufr)
-                [[ "$MM" == "15" ]] && link_observation "$GSI_PREPBUFR_INPUT" "$name"
+                [[ "$MM" == "15" ]] || die "PREPBUFR requires HH:15"
+                link_observation "$GSI_PREPBUFR_INPUT" "$name"
                 ;;
 	    okmeso.mdf) link_observation "$GSI_OKMESO_INPUT" "$name" ;;
+            geoinfo.csv) link_observation "$GSI_GEOINFO_INPUT" "$name" ;;
 	    goes.nc)
                 [[ "${GSI_ABI_INPUT_CONFIRMED:-NO}" == YES ]] || die "ABI input not confirmed"
                 link_observation "$GSI_ABI_INPUT" "$name" ;;
@@ -134,6 +136,7 @@ link_observation "$GSI_VR_INPUT" vrobs.nc
 link_observation "$GSI_CWP_INPUT" cwpobs.nc
 
 link_observation "$GSI_OKMESO_INPUT" okmeso.mdf
+link_observation "$GSI_GEOINFO_INPUT" geoinfo.csv
 
 if [[ "$MM" == "15" ]]; then
     link_observation "$GSI_PREPBUFR_INPUT" prepbufr
@@ -308,6 +311,12 @@ for type in conv abi_g16 abi_g18 abi_g19; do
     echo "[PASS] Collected $output"
 
 done
+
+if [[ -s "${GSI_OBS_SELECTION:-/nonexistent}" ]] &&
+   grep -Fxq goes.nc "$GSI_OBS_SELECTION"; then
+    [[ -s "diag_abi_g16_ges.${ANALYSIS_TIME}.mem${ensmem}" ]] ||
+        die "Selected ABI observation missing abi_g16 diagnostic"
+fi
 
 #-----------------------------------------------------------------------
 # 9. Publish member diagnostics.
