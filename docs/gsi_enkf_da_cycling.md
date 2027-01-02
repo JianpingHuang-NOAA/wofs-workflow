@@ -377,7 +377,7 @@ node or poll child jobs. The last requested cycle is analysis-only.
 
 | Step | Launcher | Main inputs | COM outputs |
 |---|---|---|---|
-| 1 BACKGROUND_PREP | jwofs_background_prep.sh | REAL_IC or previous WRF background, previous STATE, OBS_RADAR, OBS_SATELLITE | BACKGROUND, BACKGROUND_INFLATED (later cycles), STATE_INPUT, OBS_INPUT, GRID_REFL (when needed), background_prep.complete |
+| 1 BACKGROUND_PREP | jwofs_background_prep.sh | REAL_IC or previous WRF background, previous STATE, selected radar, satellite and conventional observations | BACKGROUND, BACKGROUND_INFLATED (later cycles), STATE_INPUT, OBS_INPUT, GRID_REFL (when needed), background_prep.complete |
 | 2 GSI_OBSERVER | jwofs_gsi_observer.sh | Prepared ensemble and OBS_INPUT | GSI_OBSERVER member diagnostics and logs |
 | 3 ENKF | jwofs_enkf.sh | Prepared ensemble, GSI diagnostics, STATE_INPUT | ENKF analyses, allobs_enkf, STATE |
 | 4 WRF_CYCLING | jwofs_wrf_cycling.sh | ENKF, STATE, REAL_BC, GRID_REFL | Next-cycle BACKGROUND, current-cycle WRF_CYCLING member logs |
@@ -400,18 +400,26 @@ area for recovery. Large products may be moved into COM staging when DATA
 is not retained. Initial backgrounds link to persistent REAL_IC products,
 not to temporary DATA. Do not remove REAL_IC during the event.
 
-Step 1 publishes the four common observation files in `DA/<analysis>/OBS_INPUT`.
-GSI members link to these read-only snapshots; WRF backgrounds and other
-potentially writable inputs remain private. `GSI_OBS_PRIVATE_COPY=YES` is a
-compatibility fallback if the external GSI reader requires writable files.
-The GSI/EnKF science settings, including passive ABI handling and the
-existing external source pins, are unchanged.
+Step 1 publishes selected observations in
+`DA/<analysis>/OBS_INPUT`, together with `selected.txt`,
+`sources.tsv`, and a cycle-specific `gsiparm.anl`.
+
+GSI members consume the same read-only observation snapshot.
+WRF backgrounds and other potentially writable inputs remain private.
+`GSI_OBS_PRIVATE_COPY=YES` remains available for compatibility.
+
+RUN240 incorporates conventional observations and passive ABI G16
+configuration while preserving the settings of selected GSI observation rows.
 
 ## 8. Reviewer execution
 
-Use the existing DOMAIN_SETUP runtime config. A dry run is the default:
+Use the existing DOMAIN_SETUP runtime config and an explicit observation
+selection file. Configure selected observation inputs as described below.
+A dry run is the default:
 
     export WOFS_PYTHON="$HOMEwofs/python_env/bin/python3"
+    export DA_OBS_SELECTION_FILE=/path/to/observation_selection.txt
+    export DA_DRY_RUN=YES
     bash ush/run_da_cycling.sh "$RUNTIME_CONFIG" 202611021500 202611021530
 
 Or discover the config from COMROOT, CDATE and domain:
@@ -516,23 +524,71 @@ operationally validated.
 - [BC_PREP configuration](bc_prep_configuration.md)
 - [BC_PREP perturbation](bc_prep_perturb_execution.md)
 
-### Explicit archived-case observation selection
+### Required cycle-dependent observation selection
 
-By default the existing four-product observation requirement is unchanged.
-For archived experiments, optionally export `DA_OBS_SELECTION_FILE` pointing
-to a text file outside the repository with one `YYYYMMDDHHMM dbz [vr] [cwp] [abi]`
-row per requested cycle. DBZ is required for the existing reflectivity/noise
-workflow. Selected files must exist and be readable and nonempty. The
-submitter checks all requested cycles before submission. BACKGROUND_PREP
-publishes selected files, source paths, and a cycle-specific `gsiparm.anl`
-with only the selected rows; retained row settings are unchanged.
-GSI_OBSERVER consumes that snapshot. ENKF requires conventional diagnostics
-for every member, and ABI G19 diagnostics when ABI is selected. ABI selection
-requires the existing compatibility confirmation. This option does not
-change EnKF scientific namelist settings or support observation-free cycles.
-When ABI is not selected, STATE publication requires both inflation files;
-satellite bias outputs may be absent, but if present both must be nonempty.
-The normal ABI-enabled workflow retains its existing bias-output requirement.
+Export `DA_OBS_SELECTION_FILE` pointing to a readable, nonempty
+text file outside the repository.
+
+Each requested cycle requires exactly one row with the format:
+
+    YYYYMMDDHHMM dbz [vr] [cwp] [abi] [okmeso] [prepbufr]
+
+DBZ is mandatory. Other observation types are selected explicitly.
+Duplicate cycles, duplicate observation types, unknown observation types,
+and missing or empty selected inputs are rejected.
+
+Example syntax, not the actual RUN240 inventory:
+
+    202611021500 dbz cwp okmeso
+    202611021515 dbz cwp abi okmeso prepbufr
+    202611021530 dbz cwp okmeso
+
+| Token | Snapshot filename |
+|---|---|
+| dbz | dbzobs.nc |
+| vr | vrobs.nc |
+| cwp | cwpobs.nc |
+| abi | goes.nc |
+| okmeso | okmeso.mdf |
+| prepbufr | prepbufr |
+
+Radar and satellite input roots are defined by the runtime configuration.
+
+For conventional observations, export:
+
+    export DA_CONVENTIONAL_INPUT_DIR=/path/to/conventional_inputs
+
+Selected conventional files must reside under the corresponding
+YYYYMMDDHHMM subdirectory.
+
+For OKMesonet, also export:
+
+    export DA_OKMESO_GEOINFO=/path/to/geoinfo.csv
+
+PREPBUFR is permitted only at HH:15. RUN240 uses the corresponding
+HH:00 source file staged under the HH:15 input directory.
+The workflow does not automatically discover or retime PREPBUFR files.
+
+For ABI G16, export:
+
+    export GSI_ABI_INPUT_CONFIRMED=YES
+
+All requested cycles are validated before job submission.
+BACKGROUND_PREP publishes selected observations and metadata.
+Existing snapshots are checked for inventory, byte identity,
+and metadata consistency before reuse.
+
+ENKF requires conventional diagnostics for every member and
+`diag_abi_g16_ges` diagnostics when ABI is selected.
+
+When ABI is not selected, both inflation files remain required.
+Satellite bias outputs may be absent, but if present both
+must be nonempty. The ABI-enabled workflow retains its
+existing bias-output requirements.
+
+Automatic real-time observation selection is outside the
+current implementation scope. Observation-free cycling
+is not supported.
 
 For controlled reproducibility experiments, the runtime configuration may
 specify `WRF_ADDITIVE_NOISE_SEED` as a positive integer up to 2147483647.
